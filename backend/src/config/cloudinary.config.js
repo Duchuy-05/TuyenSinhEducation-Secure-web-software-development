@@ -1,16 +1,11 @@
-const cloudinary = require("cloudinary").v2;
+const cloudinary = require('cloudinary').v2;
+const { getRequiredEnvValue } = require('./env');
 
-const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = process.env;
-
-// Báo lỗi sớm nếu thiếu biến môi trường
-if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) {
-    throw new Error("Missing Cloudinary config: check CLOUDINARY_* in .env");
-}
-
+// Chỉ đọc biến môi trường đã được server.js nạp và kiểm tra, không tự nạp .env ở đây.
 cloudinary.config({
-    cloud_name: CLOUDINARY_CLOUD_NAME,
-    api_key: CLOUDINARY_API_KEY,
-    api_secret: CLOUDINARY_API_SECRET,
+  cloud_name: getRequiredEnvValue('CLOUDINARY_CLOUD_NAME'),
+  api_key: getRequiredEnvValue('CLOUDINARY_API_KEY'),
+  api_secret: getRequiredEnvValue('CLOUDINARY_API_SECRET'),
 });
 
 module.exports = cloudinary;

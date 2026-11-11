@@ -1,83 +1,50 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.UserController = void 0;
-const UserService_1 = require("../services/UserService");
-const responseHandler_1 = require("../utils/responseHandler");
+const userService = require('../services/user.service');
 const { AppError } = require('../utils/app-error');
+const { successHandler } = require('../utils/response-handler');
 const { serializeUser, serializeProfile } = require('../serializers/user.serializer');
 const { serializeRelations } = require('../serializers/identity-relations');
-class UserController {
-    static async getAllUsers(request, response) {
-        try {
-            const users = await UserService_1.UserService.getAllUser(request.user);
-            return response.json((0, responseHandler_1.successHandler)(200, 'Lấy danh sách người dùng thành công', users.map(user => serializeUser(user, serializeRelations))));
-        }
-        catch (error) {
-            return response.status(500).json((0, responseHandler_1.errorHandler)(500, 'Lỗi khi lấy danh sách người dùng'));
-        }
-    }
-    static async getUserById(request, response) {
-        const userId = Number(request.params.id);
-        try {
-            const user = await UserService_1.UserService.getUserById(userId, request.user);
-            if (!user) {
-                return response.status(404).json((0, responseHandler_1.errorHandler)(404, 'Người dùng không tồn tại'));
-            }
-            return response.json((0, responseHandler_1.successHandler)(200, 'Lấy thông tin người dùng thành công', serializeUser(user, serializeRelations)));
-        }
-        catch (error) {
-            return response.status(500).json((0, responseHandler_1.errorHandler)(500, 'Lỗi khi lấy thông tin người dùng'));
-        }
-    }
-    static async deleteUser(request, response) {
-        const userId = Number(request.params.id);
-        try {
-            const user = await UserService_1.UserService.getUserById(userId, request.user);
-            if (!user) {
-                return response.status(404).json((0, responseHandler_1.errorHandler)(404, 'Người dùng không tồn tại'));
-            }
-            await UserService_1.UserService.deleteUser(userId, request.user);
-            return response.json((0, responseHandler_1.successHandler)(200, 'Xóa người dùng thành công'));
-        }
-        catch (error) {
-            return response.status(500).json((0, responseHandler_1.errorHandler)(500, 'Lỗi khi xóa người dùng'));
-        }
-    }
-    // Cập nhật thông tin người dùng (tên, số điện thoại, avatarUrl)
-    static async updateProfile(request, response) {
-        try {
-            const currentUser = request.user;
-            if (!currentUser) {
-                return response.status(401).json((0, responseHandler_1.errorHandler)(401, 'Vui lòng đăng nhập'));
-            }
-            const { fullName, avatarUrl, phone } = request.body;
-            const updatedUser = await UserService_1.UserService.updateProfile(Number(currentUser.id), { fullName, avatarUrl, phone }, currentUser);
-            return response.json((0, responseHandler_1.successHandler)(200, 'Cập nhật hồ sơ thành công', serializeProfile(updatedUser)));
-        }
-        catch (error) {
-            if (error instanceof AppError && Number.isInteger(error.status) && error.status >= 400 && error.status < 500) return response.status(error.status).json((0, responseHandler_1.errorHandler)(error.status, error.message));
-            return response.status(500).json((0, responseHandler_1.errorHandler)(500, 'Lỗi khi cập nhật hồ sơ'));
-        }
-    }
-    // Đổi mật khẩu người dùng
-    static async changePassword(request, response) {
-        try {
-            const currentUser = request.user;
-            if (!currentUser) {
-                return response.status(401).json((0, responseHandler_1.errorHandler)(401, 'Vui lòng đăng nhập'));
-            }
-            const { currentPassword, newPassword } = request.body;
-            if (!currentPassword || !newPassword) {
-                return response.status(400).json((0, responseHandler_1.errorHandler)(400, 'Vui lòng nhập đầy đủ mật khẩu'));
-            }
-            const result = await UserService_1.UserService.changePassword(Number(currentUser.id), currentPassword, newPassword, currentUser);
-            return response.json((0, responseHandler_1.successHandler)(200, result.message));
-        }
-        catch (error) {
-            // Lỗi sai mật khẩu hiện tại nên trả 400, không phải 500
-            if (error instanceof AppError && Number.isInteger(error.status) && error.status >= 400 && error.status < 500) return response.status(error.status).json((0, responseHandler_1.errorHandler)(error.status, error.message));
-            return response.status(500).json((0, responseHandler_1.errorHandler)(500, 'Lỗi khi đổi mật khẩu'));
-        }
-    }
+
+const toUserResponse = (user) => serializeUser(user, serializeRelations);
+
+// Service chỉ nhận actor { id, role }. Router đã gắn auth middleware, đây là chốt chặn phụ.
+function getActor(req) {
+    if (!req.user) throw new AppError(401, 'Vui lòng đăng nhập');
+    return { id: Number(req.user.id), role: req.user.role };
 }
-exports.UserController = UserController;
+
+// GET /api/users
+async function getAll(req, res) {
+    const users = await userService.findAll(getActor(req));
+    const data = users.map(toUserResponse);
+    return res.status(200).json(successHandler(200, 'Lấy danh sách người dùng thành công', data));
+}
+
+// GET /api/users/:id
+async function getOne(req, res) {
+    const user = await userService.findById(req.validated.id, getActor(req)); // service tự ném 404
+    const data = toUserResponse(user);
+    return res.status(200).json(successHandler(200, 'Lấy thông tin người dùng thành công', data));
+}
+
+// DELETE /api/users/:id
+async function remove(req, res) {
+    // service tự kiểm tra tồn tại (404) và quyền (403), không cần gọi findById trước
+    await userService.remove(req.validated.id, getActor(req));
+    return res.status(200).json(successHandler(200, 'Xóa người dùng thành công'));
+}
+
+// PUT /api/users/profile: cập nhật tên, số điện thoại, avatarUrl của chính người dùng
+async function updateProfile(req, res) {
+    const updatedUser = await userService.updateProfile(getActor(req), req.validated.body);
+    const data = serializeProfile(updatedUser);
+    return res.status(200).json(successHandler(200, 'Cập nhật hồ sơ thành công', data));
+}
+
+// PUT /api/users/change-password
+async function changePassword(req, res) {
+    // service ném AppError(400) khi sai mật khẩu hiện tại
+    const result = await userService.changePassword(getActor(req), req.validated.body);
+    return res.status(200).json(successHandler(200, result.message));
+}
+
+module.exports = { getAll, getOne, remove, updateProfile, changePassword };
