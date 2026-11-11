@@ -6,7 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.uploadCourseImage = exports.uploadAvatar = void 0;
 const multer_1 = __importDefault(require("multer"));
 const multer_storage_cloudinary_1 = require("multer-storage-cloudinary");
-const cloudinary_1 = __importDefault(require("../config/cloudinary"));
+const cloudinary_1 = __importDefault(require("../config/cloudinary.config"));
 // Tạo một hàm để tạo uploader với folder để phân loại ảnh theo loại (avatars, courses)
 const createUploader = (folder) => {
     const storage = new multer_storage_cloudinary_1.CloudinaryStorage({

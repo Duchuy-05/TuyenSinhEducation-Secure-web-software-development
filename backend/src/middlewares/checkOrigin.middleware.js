@@ -1,17 +1,21 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.checkOrigin = void 0;
-const responseHandler_1 = require("../utils/responseHandler");
-const checkOrigin = (req, res, next) => {
-    const allowedOrigin = process.env.FRONTEND_URL;
-    if (!allowedOrigin) {
-        // Chưa cấu hình FRONTEND_URL thì không thể kiểm tra được -> chặn an toàn
-        return res.status(500).json((0, responseHandler_1.errorHandler)(500, 'Server chưa cấu hình FRONTEND_URL.'));
-    }
-    const origin = req.headers.origin || req.headers.referer;
-    if (!origin || !origin.startsWith(allowedOrigin)) {
-        return res.status(403).json((0, responseHandler_1.errorHandler)(403, 'Yêu cầu không hợp lệ (sai nguồn gốc request).'));
-    }
-    next();
-};
-exports.checkOrigin = checkOrigin;
+﻿'use strict';
+function allowedOrigin(req) {
+  const allowed = [process.env.FRONTEND_URL];
+  if (process.env.NODE_ENV !== 'production') allowed.push('http://localhost:5173', 'http://127.0.0.1:5173');
+  const candidate = req.headers.origin || req.headers.referer;
+  if (typeof candidate !== 'string') return false;
+  try {
+    const url = new URL(candidate);
+    if (req.headers.origin && candidate !== url.origin) return false;
+    return allowed.filter(Boolean).some(origin => { try { return new URL(origin).origin === url.origin; } catch { return false; } });
+  } catch { return false; }
+}
+function checkOrigin(req, res, next) {
+  if (!allowedOrigin(req)) return res.status(403).json({ status: 403, message: 'Invalid request origin' });
+  return next();
+}
+function requireCookieOrigin(req, res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !(req.cookies?.access_token || req.cookies?.refreshToken)) return next();
+  return checkOrigin(req, res, next);
+}
+module.exports = { checkOrigin, requireCookieOrigin };

@@ -2,7 +2,7 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/server.js",
   "scripts": {
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\" \"src/**/*.test.js\"",
     "typeorm": "node ./node_modules/typeorm/cli.js",
@@ -11,8 +11,8 @@
     "migration:run": "node ./node_modules/typeorm/cli.js migration:run -d src/models/DataSource.js",
     "migration:revert": "node ./node_modules/typeorm/cli.js migration:revert -d src/models/DataSource.js",
     "migration:check-baseline": "node scripts/check-migration-baseline.js",
-    "start": "node -r dotenv/config src/index.js",
-    "dev": "node -r dotenv/config src/index.js"
+    "start": "node src/server.js",
+    "dev": "node src/server.js"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +29,7 @@
     "google-auth-library": "^10.9.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.24.8",
     "morgan": "^1.11.0",
     "multer": "^2.1.1",
     "multer-storage-cloudinary": "^4.0.0",
@@ -42,5 +43,8 @@
   "devDependencies": {
     "nodemon": "^3.1.14"
   },
-  "type": "commonjs"
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22 <23"
+  }
 }

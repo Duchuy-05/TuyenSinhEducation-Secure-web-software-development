@@ -8,6 +8,7 @@ const strict_1 = __importDefault(require("node:assert/strict"));
 const node_child_process_1 = require("node:child_process");
 const node_path_1 = __importDefault(require("node:path"));
 const hideBackendEnv = `
+  require('dotenv').config = () => ({});
   const fs = require('fs');
   const path = require('path');
   const originalExistsSync = fs.existsSync;
@@ -16,8 +17,9 @@ const hideBackendEnv = `
       ? false
       : originalExistsSync(file);
 `;
-// Provide a dummy URL so parent process can import and test options without connecting
-process.env.MYSQL_URL = process.env.MYSQL_URL || "mysql://dummy:dummy@localhost:3306/dummy";
+// Never load workspace credentials while exercising the SQL configuration.
+require('dotenv').config = () => ({});
+process.env.MYSQL_URL = "mysql://dummy:dummy@localhost:3306/dummy";
 const DataSource_1 = require("../src/models/DataSource");
 (0, node_test_1.default)("AppDataSource configuration", () => {
     const targets = DataSource_1.AppDataSource.options.entities.map((schema) => schema.options.target.name).sort();
@@ -31,8 +33,8 @@ const DataSource_1 = require("../src/models/DataSource");
 (0, node_test_1.default)("DataSource imports successfully in child process with only MYSQL_URL", () => {
     const dummyUrl = "mysql://test_user:test_secret@localhost:3306/test_db";
     const projectRoot = node_path_1.default.resolve(__dirname, "..");
-    const script = "const { AppDataSource } = require('./src/models/DataSource'); if (AppDataSource.isInitialized) process.exit(2);";
-    const res = (0, node_child_process_1.spawnSync)("node", ["-e", script], {
+    const script = "require('dotenv').config = () => ({}); const { AppDataSource } = require('./src/models/DataSource'); if (AppDataSource.isInitialized) process.exit(2);";
+    const res = (0, node_child_process_1.spawnSync)(process.execPath, ["-e", script], {
         cwd: projectRoot,
         env: {
             PATH: process.env.PATH,
@@ -64,7 +66,7 @@ const DataSource_1 = require("../src/models/DataSource");
       process.exit(1);
     }
   `;
-    const res = (0, node_child_process_1.spawnSync)("node", ["-e", script], {
+    const res = (0, node_child_process_1.spawnSync)(process.execPath, ["-e", script], {
         cwd: projectRoot,
         env: {
             PATH: process.env.PATH,
@@ -79,7 +81,7 @@ const DataSource_1 = require("../src/models/DataSource");
     const projectRoot = node_path_1.default.resolve(__dirname, "..");
     const secretCred = "super_secret_token_12345";
     const script = hideBackendEnv + "const { loadDatabaseUrl } = require('./src/config/database'); loadDatabaseUrl();";
-    const res = (0, node_child_process_1.spawnSync)("node", ["-e", script], {
+    const res = (0, node_child_process_1.spawnSync)(process.execPath, ["-e", script], {
         cwd: projectRoot,
         env: {
             PATH: process.env.PATH,
@@ -96,7 +98,7 @@ const DataSource_1 = require("../src/models/DataSource");
     const projectRoot = node_path_1.default.resolve(__dirname, "..");
     const secretCred = "super_secret_token_12345";
     const script = hideBackendEnv + "require('./src/models/DataSource');";
-    const res = (0, node_child_process_1.spawnSync)("node", ["-e", script], {
+    const res = (0, node_child_process_1.spawnSync)(process.execPath, ["-e", script], {
         cwd: projectRoot,
         env: {
             PATH: process.env.PATH,
@@ -113,6 +115,7 @@ const DataSource_1 = require("../src/models/DataSource");
     const dummyUrl = "mysql://test_user:test_secret@localhost:3306/test_db";
     const projectRoot = node_path_1.default.resolve(__dirname, "..");
     const script = `
+    require('dotenv').config = () => ({});
     const { AppDataSource } = require('./src/models/DataSource');
     if (AppDataSource.isInitialized) process.exit(2);
     const migrations = AppDataSource.options.migrations || [];
@@ -122,7 +125,7 @@ const DataSource_1 = require("../src/models/DataSource");
       process.exit(3);
     }
   `;
-    const res = (0, node_child_process_1.spawnSync)("node", ["-e", script], {
+    const res = (0, node_child_process_1.spawnSync)(process.execPath, ["-e", script], {
         cwd: projectRoot,
         env: {
             PATH: process.env.PATH,

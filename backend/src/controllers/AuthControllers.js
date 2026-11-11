@@ -2,6 +2,12 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController = void 0;
 const AuthService_1 = require("../services/AuthService");
+const { AppError } = require("../utils/app-error");
+const { serializeLoginUser } = require('../serializers/user.serializer');
+function sendAuthError(res, error) {
+    const safe = error instanceof AppError && Number.isInteger(error.status) && error.status >= 400 && error.status < 500;
+    return res.status(safe ? error.status : 500).json({ message: safe ? error.message : "L?i Server!" });
+}
 const isProduction = process.env.NODE_ENV === "production";
 const crossSiteCookieOptions = {
     secure: isProduction,
@@ -22,7 +28,7 @@ class AuthController {
         }
         catch (error) {
             // bắt lỗi từ Service: lỗi regex, lỗi email tồn tại, ....
-            return res.status(400).json({ message: (error && typeof error.status === 'number' ? error.message : "Lỗi Server!") });
+            return sendAuthError(res, error);
         }
     }
     // ==============================
@@ -35,7 +41,7 @@ class AuthController {
             return res.status(200).json(result);
         }
         catch (error) {
-            return res.status(400).json({ message: (error && typeof error.status === 'number' ? error.message : "Lỗi Server!") });
+            return sendAuthError(res, error);
         }
     }
     // ==============================
@@ -50,17 +56,11 @@ class AuthController {
             res.cookie("refreshToken", refreshToken, refreshTokenCookieOptions);
             return res.status(200).json({
                 message: "Đăng nhập thành công!",
-                user: {
-                    id: user.id,
-                    fullName: user.fullName,
-                    email: user.email,
-                    role: user.role,
-                    avatarUrl: user.avatarUrl,
-                },
+                user: serializeLoginUser(user),
             });
         }
         catch (error) {
-            return res.status(401).json({ message: (error && typeof error.status === 'number' ? error.message : "Lỗi Server!") });
+            return sendAuthError(res, error);
         }
     }
     // ==============================
@@ -81,7 +81,7 @@ class AuthController {
         }
         catch (error) {
             // khi Token sai hoặc hết hạn từ Service
-            return res.status(403).json({ message: (error && typeof error.status === 'number' ? error.message : "Lỗi Server!") });
+            return sendAuthError(res, error);
         }
     }
     // ==============================
@@ -98,17 +98,11 @@ class AuthController {
             res.cookie("refreshToken", refreshToken, refreshTokenCookieOptions);
             return res.status(200).json({
                 message: "Đăng nhập với Google thành công!",
-                user: {
-                    id: user.id,
-                    fullName: user.fullName,
-                    email: user.email,
-                    role: user.role,
-                    avatarUrl: user.avatarUrl
-                }
+                user: serializeLoginUser(user)
             });
         }
         catch (error) {
-            return res.status(401).json({ message: (error && typeof error.status === 'number' ? error.message : "Lỗi Server!") });
+            return sendAuthError(res, error);
         }
     }
     static async logout(req, res) {

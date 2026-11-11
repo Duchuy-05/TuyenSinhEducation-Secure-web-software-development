@@ -1,108 +1,68 @@
-"use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.TeacherService = void 0;
-const DataSource_1 = require("../models/DataSource");
-const Teacher_1 = require("../models/entities/Teacher");
-const User_1 = require("../models/entities/User");
-const typeorm_1 = require("typeorm");
-const bcrypt_1 = __importDefault(require("bcrypt"));
-class TeacherService {
-    static async getAllTeachersPagination(page = 1, limit = 10, search) {
-        const whereCondition = search ? [
-            { fullName: (0, typeorm_1.ILike)(`%${search}%`) },
-            { email: (0, typeorm_1.ILike)(`%${search}%`) },
-            { specialization: (0, typeorm_1.ILike)(`%${search}%`) },
-        ] : {};
-        const [teachers, total] = await this.teacherRepository.findAndCount({
-            where: whereCondition,
-            relations: { courses: true, user: true },
-            order: { createdAt: 'DESC' },
-            take: limit,
-            skip: (page - 1) * limit,
-        });
-        return {
-            data: teachers,
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit),
-        };
-    }
-    static async getAllTeachers() {
-        return this.teacherRepository.find({
-            relations: { courses: true, user: true },
-            order: { createdAt: 'DESC' },
-        });
-    }
-    static async getTeacherById(id) {
-        return this.teacherRepository.findOne({
-            where: { id },
-            relations: { courses: true, user: true },
-        });
-    }
-    static async createTeacher(teacherData) {
-        if (!teacherData.email) {
-            throw new Error("Bắt buộc phải nhập email để tạo tài khoản!");
-        }
-        const existingUser = await this.userRepository.findOneBy({ email: teacherData.email });
-        if (existingUser) {
-            throw new Error("Email này đã được sử dụng bởi một tài khoản khác!");
-        }
-        // Mật khẩu mặc định là 123456
-        const rawPassword = '123456';
-        const passwordHash = await bcrypt_1.default.hash(rawPassword, 10);
-        // Tạo User
-        const newUser = this.userRepository.create({
-            email: teacherData.email,
-            fullName: teacherData.fullName,
-            phone: teacherData.phone,
-            avatarUrl: teacherData.avatarUrl,
-            passwordHash,
-            role: User_1.UserRole.TEACHER,
-            isVerified: true
-        });
-        const savedUser = await this.userRepository.save(newUser);
-        // Tạo Teacher liên kết
-        const newTeacher = this.teacherRepository.create(Object.assign(Object.assign({}, teacherData), { user: savedUser }));
-        const savedTeacher = await this.teacherRepository.save(newTeacher);
-        return {
-            teacher: savedTeacher,
-            generatedPassword: rawPassword
-        };
-    }
-    static async updateTeacher(id, teacherData) {
-        const teacher = await this.teacherRepository.findOneBy({ id });
-        if (!teacher) {
-            throw new Error('Teacher not found');
-        }
-        Object.assign(teacher, teacherData);
-        return this.teacherRepository.save(teacher);
-    }
-    static async deleteTeacher(id) {
-        var _a;
-        const teacher = await this.teacherRepository.findOne({
-            where: { id },
-            relations: { user: true }
-        });
-        if (!teacher) {
-            throw new Error('Teacher not found');
-        }
-        const userId = (_a = teacher.user) === null || _a === void 0 ? void 0 : _a.id;
-        // Xóa Teacher trước
-        await this.teacherRepository.remove(teacher);
-        // Xóa luôn User liên quan để sạch dữ liệu
-        if (userId) {
-            const user = await this.userRepository.findOneBy({ id: userId });
-            if (user) {
-                await this.userRepository.remove(user);
-            }
-        }
-        return true;
-    }
+﻿'use strict';
+const mongoose = require('mongoose');
+const bcrypt = require('bcrypt');
+const { randomBytes } = require('node:crypto');
+const Teacher = require('../models/teacher.model');
+const User = require('../models/user.model');
+const ids = require('./id.service');
+const { AppError } = require('../utils/app-error');
+const { validateTeacher } = require('../validators/teacher.validator');
+function requireAdmin(actor) { if (!actor || actor.role !== 'admin') throw new AppError(403, 'Forbidden'); }
+function pick(data) { return validateTeacher(data); }
+function escaped(value) { return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+async function withUser(teacher) {
+  if (!teacher) return null;
+  const value = typeof teacher.toObject === 'function' ? teacher.toObject() : { ...teacher };
+  if (value.userId) value.user = await User.findOne({ id: value.userId });
+  return value;
 }
-exports.TeacherService = TeacherService;
-TeacherService.teacherRepository = DataSource_1.AppDataSource.getRepository(Teacher_1.Teacher);
-TeacherService.userRepository = DataSource_1.AppDataSource.getRepository(User_1.User);
+class TeacherService {
+  static async getAllTeachersPagination(page = 1, limit = 10, search = '') {
+    const term = escaped(String(search));
+    const filter = term ? { $or: ['fullName', 'email', 'specialization'].map(field => ({ [field]: { $regex: term, $options: 'i' } })) } : {};
+    const [teachers, total] = await Promise.all([Teacher.find(filter).sort({ createdAt: -1, id: -1 }).skip((page - 1) * limit).limit(limit), Teacher.countDocuments(filter)]);
+    return { data: await Promise.all(teachers.map(withUser)), total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
+  static async getAllTeachers() { const teachers = await Teacher.find({}).sort({ createdAt: -1, id: -1 }); return Promise.all(teachers.map(withUser)); }
+  static async getTeacherById(id) { return withUser(await Teacher.findOne({ id })); }
+  static async createTeacher(data, actor) {
+    requireAdmin(actor);
+    const selected = pick(data);
+    if (typeof selected.email !== 'string' || !selected.email.trim() || typeof selected.fullName !== 'string' || !selected.fullName.trim()) throw new AppError(400, 'Name and email are required');
+    selected.email = selected.email.trim().toLowerCase();
+    const generatedPassword = randomBytes(18).toString('base64url');
+    const passwordHash = await bcrypt.hash(generatedPassword, 10);
+    const session = await mongoose.startSession();
+    let teacher;
+    try {
+      await session.withTransaction(async () => {
+        if (await User.findOne({ email: selected.email }).session(session)) throw new AppError(409, 'Email already registered');
+        const userId = await ids.getNextId('users', { session });
+        const teacherId = await ids.getNextId('teachers', { session });
+        const [user] = await User.create([{ id: userId, email: selected.email, fullName: selected.fullName, phone: selected.phone, avatarUrl: selected.avatarUrl, passwordHash, role: 'teacher', isVerified: true }], { session });
+        const [saved] = await Teacher.create([{ ...selected, id: teacherId, userId }], { session });
+        teacher = { ...saved.toObject(), user };
+      });
+    } finally { await session.endSession(); }
+    return { teacher, generatedPassword };
+  }
+  static async updateTeacher(id, data, actor) {
+    requireAdmin(actor);
+    const teacher = await Teacher.findOne({ id });
+    if (!teacher) throw new AppError(404, 'Teacher not found');
+    Object.assign(teacher, pick(data)); return teacher.save();
+  }
+  static async deleteTeacher(id, actor) {
+    requireAdmin(actor);
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const teacher = await Teacher.findOneAndDelete({ id }, { session });
+        if (!teacher) throw new AppError(404, 'Teacher not found');
+        if (teacher.userId) await User.deleteOne({ id: teacher.userId }, { session });
+      });
+    } finally { await session.endSession(); }
+    return true;
+  }
+}
+module.exports = { TeacherService };

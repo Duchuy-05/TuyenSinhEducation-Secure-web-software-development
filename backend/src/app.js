@@ -4,33 +4,34 @@ const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
+const { randomUUID } = require("node:crypto");
+const { sendError } = require("./middlewares/error.middleware");
 
-const { validateRequiredEnv } = require("./config/env");
-const { AppDataSource } = require("./models/DataSource");
 const { errorHandler } = require("./utils/responseHandler");
+const { requireCookieOrigin } = require('./middlewares/checkOrigin.middleware');
 const { inputGuard } = require("./middlewares/inputGuard.middleware");
 
 // Routers (mỗi file router cần: module.exports = router)
-const authRouter = require("./routers/auth.router");
-const userRouter = require("./routers/user.router");
-const teacherRouter = require("./routers/teacher.router");
-const courseRouter = require("./routers/course.router");
-const syllabusRouter = require("./routers/syllabus.router");
-const registrationRouter = require("./routers/registration.router");
-const postRouter = require("./routers/post.router");
-const classRouter = require("./routers/class.router");
-const scheduleRouter = require("./routers/schedule.router");
-const classEnrollmentRouter = require("./routers/classenrollment.router");
-const announcementRouter = require("./routers/announcement.router");
-const uploadRouter = require("./routers/upload.router");
-const paymentRouter = require("./routers/payment.router");
+const authRouter = require("./routers/auth.router").default;
+const userRouter = require("./routers/user.router").default;
+const teacherRouter = require("./routers/teacher.router").default;
+const courseRouter = require("./routers/course.router").default;
+const syllabusRouter = require("./routers/syllabus.router").default;
+const registrationRouter = require("./routers/registration.router").default;
+const postRouter = require("./routers/post.router").default;
+const classRouter = require("./routers/class.router").default;
+const scheduleRouter = require("./routers/schedule.router").default;
+const classEnrollmentRouter = require("./routers/classenrollment.router").default;
+const announcementRouter = require("./routers/announcement.router").default;
+const uploadRouter = require("./routers/upload.router").default;
+const paymentRouter = require("./routers/payment.router").default;
 
 // ===== 2. Khởi tạo =====
-validateRequiredEnv(); // thiếu biến môi trường thì dừng ngay
 
+function createApp() {
 const app = express();
-const port = process.env.PORT || 3000;
 const isProduction = process.env.NODE_ENV === "production";
+app.use((req, res, next) => { req.requestId = randomUUID(); next(); });
 
 const allowedOrigins = [
     "http://localhost:5173",
@@ -43,6 +44,7 @@ const allowedOrigins = [
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 app.use(cookieParser());
+app.use(requireCookieOrigin);
 
 // Helmet: bảo mật header + Content Security Policy
 app.use(
@@ -95,36 +97,11 @@ app.use((req, res) => {
 });
 
 // Global error handler: phải đủ 4 tham số (err, req, res, next)
-app.use((err, req, res, next) => {
-    console.error("[Unhandled Error]", err); // log đầy đủ ở server, không gửi ra client
-
-    const status = typeof err?.status === "number" ? err.status : 500;
-
-    // Chỉ lộ message thật nếu là lỗi chủ động throw (có status rõ ràng)
-    const isKnownError = typeof err?.status === "number" && typeof err?.message === "string";
-    const message = isKnownError ? err.message : "Đã có lỗi xảy ra, vui lòng thử lại sau";
-
-    res.status(status).json(errorHandler(status, message));
-});
+app.use(sendError);
 
 // Bắt lỗi cấp process để server không crash không dấu vết
-process.on("unhandledRejection", (reason) => {
-    console.error("[Unhandled Rejection]", reason);
-});
-process.on("uncaughtException", (err) => {
-    console.error("[Uncaught Exception]", err);
-});
-
-// ===== 6. Khởi động server =====
-// Chỉ chạy khi gọi trực tiếp `node app.js` (không chạy khi import trong test)
-if (require.main === module) {
-    AppDataSource.initialize()
-        .then(() => console.log("DataSource đã kết nối"))
-        .catch((err) => console.error("Lỗi kết nối DataSource:", err));
-
-    app.listen(port, () => {
-        console.log(`Server is running on port ${port}`);
-    });
+return app;
 }
 
-module.exports = { app };
+const app = createApp();
+module.exports = { app, createApp };
