@@ -12,6 +12,6 @@ postRouter.get('/posts', auth_middleware_1.verifyToken, auth_middleware_1.isAdmi
 postRouter.get('/posts/published', PostController_1.PostController.getAllPublishedPost);
 postRouter.get('/posts/:slugOrId', PostController_1.PostController.getPost);
 postRouter.post('/posts', auth_middleware_1.verifyToken, auth_middleware_1.isAdmin, upload_middleware_1.uploadCourseImage.single('thumbnail'), handleUploadError_middleware_1.handleUploadError, PostController_1.PostController.createPost);
-postRouter.put('/posts/:id', auth_middleware_1.verifyToken, auth_middleware_1.isAdmin, upload_middleware_1.uploadCourseImage.single('thumbnail'), PostController_1.PostController.updatePost);
+postRouter.put('/posts/:id', auth_middleware_1.verifyToken, auth_middleware_1.isAdmin, upload_middleware_1.uploadCourseImage.single('thumbnail'), handleUploadError_middleware_1.handleUploadError, PostController_1.PostController.updatePost);
 postRouter.delete('/posts/:id', auth_middleware_1.verifyToken, auth_middleware_1.isAdmin, PostController_1.PostController.deletePost);
 exports.default = postRouter;

@@ -1,0 +1,200 @@
+const Course = require('../models/course.model');
+const Teacher = require('../models/teacher.model');
+const Syllabus = require('../models/course-syllabus.model');
+const mongoose = require('mongoose');
+const sanitizeHtml = require('sanitize-html');
+const { randomUUID } = require('node:crypto');
+const ids = require('./id.service');
+const { AppError } = require('../utils/app-error');
+const { serialize } = require('../serializers');
+const { serializeCourse } = require('../serializers/learning.serializer');
+const { parsePagination } = require('../security/inputValidation');
+
+const WRITABLE_FIELDS = ['category', 'title', 'shortDesc', 'target', 'imageUrl', 'duration', 'sessionCount', 'frequency', 'lessonDuration', 'classSize', 'format', 'price', 'discountPrice', 'courseData', 'blocks'];
+
+function pickFields(input) {
+  return Object.fromEntries(WRITABLE_FIELDS.filter(field => input[field] !== undefined).map(field => [field, input[field]]));
+}
+
+async function requireCourseAccess(course, actor) {
+  if (!actor || !['admin', 'teacher'].includes(actor.role)) throw new AppError(403, 'Không có quyền quản lý khóa học');
+  if (actor.role === 'admin') return;
+  const teacher = await Teacher.findOne({ userId: actor.id });
+  if (!teacher || teacher.id !== course.teacherId) throw new AppError(403, 'Không có quyền quản lý khóa học');
+}
+
+async function create(data, actor) {
+  if (!actor || !['admin', 'teacher'].includes(actor.role)) throw new AppError(403, 'Không có quyền tạo khóa học');
+  let teacherId = data.teacherId;
+  if (actor.role === 'teacher') {
+    const teacher = await Teacher.findOne({ userId: actor.id });
+    if (!teacher) throw new AppError(403, 'Không tìm thấy hồ sơ giáo viên');
+    teacherId = teacher.id;
+  } else if (teacherId != null && !await Teacher.exists({ id: teacherId })) {
+    throw new AppError(404, 'Không tìm thấy giáo viên');
+  }
+  const id = await ids.getNextId('courses');
+  return Course.create({ ...pickFields(data), id, teacherId, courseGroupId: randomUUID(), status: 'draft' });
+}
+
+async function update(id, data, actor) {
+  const course = await Course.findOne({ id });
+  if (!course) throw new AppError(404, 'Không tìm thấy khóa học');
+  await requireCourseAccess(course, actor);
+  Object.assign(course, pickFields(data));
+  return course.save();
+}
+
+async function teacherForDraft(actor) {
+  if (actor?.role !== 'teacher') throw new AppError(403, 'Không có quyền quản lý bản nháp');
+  const teacher = await Teacher.findOne({ userId: actor.id });
+  if (!teacher) throw new AppError(403, 'Không tìm thấy hồ sơ giáo viên');
+  return teacher.id;
+}
+
+async function createDraft(title, actor) {
+  return create({ title, courseData: [], blocks: {}, price: 0 }, actor);
+}
+
+async function getDraft(courseGroupId, actor) {
+  const teacherId = await teacherForDraft(actor);
+  const filter = { courseGroupId, teacherId };
+  const draft = await Course.findOne({ ...filter, status: 'draft' }).sort({ createdAt: -1, id: -1 });
+  if (draft) return draft;
+  const published = await Course.findOne({ ...filter, status: 'published' }).sort({ createdAt: -1, id: -1 });
+  if (!published) throw new AppError(404, 'Không tìm thấy khóa học hoặc bạn không có quyền');
+  return published;
+}
+
+async function updateDraft(courseGroupId, data, actor) {
+  const teacherId = await teacherForDraft(actor);
+  const session = await mongoose.startSession();
+  let saved;
+  try {
+    await session.withTransaction(async () => {
+      const filter = { courseGroupId, teacherId };
+      let draft = await Course.findOne({ ...filter, status: 'draft' }).sort({ createdAt: -1, id: -1 }).session(session);
+      if (!draft) {
+        const published = await Course.findOne({ ...filter, status: 'published' }).sort({ createdAt: -1, id: -1 }).session(session);
+        if (!published) throw new AppError(404, 'Không tìm thấy khóa học hoặc bạn không có quyền');
+        const id = await ids.getNextId('courses', { session });
+        draft = new Course({ ...pickFields(published), id, courseGroupId, teacherId, userId: published.userId, status: 'draft' });
+      }
+      Object.assign(draft, pickFields(data));
+      saved = await draft.save({ session });
+    });
+  } finally { await session.endSession(); }
+  return saved;
+}
+
+function sanitizeJson(value) {
+  if (typeof value === 'string') return sanitizeHtml(value);
+  if (Array.isArray(value)) return value.map(sanitizeJson);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeJson(item)]));
+  return value;
+}
+
+async function publishDraft(courseGroupId, actor) {
+  const teacherId = await teacherForDraft(actor);
+  const session = await mongoose.startSession();
+  let published;
+  try {
+    await session.withTransaction(async () => {
+      const draft = await Course.findOne({ courseGroupId, teacherId, status: 'draft' }).session(session);
+      if (!draft) throw new AppError(404, 'Không tìm thấy bản nháp');
+      await Course.updateMany({ courseGroupId, teacherId, status: 'published' }, { $set: { status: 'archived' } }, { session });
+      draft.status = 'published';
+      published = await draft.save({ session });
+      if (Array.isArray(draft.courseData) && draft.courseData.length) {
+        await Syllabus.deleteMany({ courseId: draft.id }, { session });
+        const items = [];
+        for (const [index, unit] of draft.courseData.entries()) {
+          if (!unit || typeof unit !== 'object' || Array.isArray(unit)) throw new AppError(400, 'Chương học không hợp lệ');
+          items.push({
+            id: await ids.getNextId('course_syllabuses', { session }),
+            courseId: draft.id,
+            orderIndex: index + 1,
+            title: sanitizeHtml(typeof unit.title === 'string' && unit.title ? unit.title : `Chương ${index + 1}`),
+            description: JSON.stringify(sanitizeJson(unit.items || unit.lessons || [])),
+          });
+        }
+        await Syllabus.insertMany(items, { session });
+      }
+    });
+  } finally { await session.endSession(); }
+  return published;
+}
+
+async function unpublish(courseGroupId, actor) {
+  const teacherId = await teacherForDraft(actor);
+  const filter = { courseGroupId, teacherId };
+  if (!await Course.exists(filter)) throw new AppError(404, 'Không tìm thấy khóa học hoặc bạn không có quyền');
+  await Course.updateMany(filter, { $set: { status: 'draft' } });
+  return { courseGroupId, status: 'draft' };
+}
+
+function publishedPipeline() {
+  return [
+    { $match: { status: 'published' } },
+    { $sort: { createdAt: -1, id: -1 } },
+    { $group: { _id: { group: { $ifNull: ['$courseGroupId', null] }, id: { $cond: [{ $eq: [{ $ifNull: ['$courseGroupId', null] }, null] }, '$id', null] } }, course: { $first: '$$ROOT' } } },
+    { $replaceRoot: { newRoot: '$course' } },
+    { $sort: { createdAt: -1, id: -1 } },
+  ];
+}
+
+async function loadTeachers(courses) {
+  const teacherIds = [...new Set(courses.map(course => course.teacherId).filter(Number.isSafeInteger))];
+  const teachers = await Teacher.find({ id: { $in: teacherIds } }).lean();
+  return new Map(teachers.map(teacher => [teacher.id, teacher]));
+}
+
+async function findPublished() {
+  const courses = await Course.aggregate(publishedPipeline());
+  const byId = await loadTeachers(courses);
+  return courses.map(course => ({
+    ...serialize(course, ['id', 'courseGroupId', 'category', 'title', 'shortDesc', 'imageUrl', 'price', 'discountPrice', 'status', 'createdAt']),
+    teacher: serialize(byId.get(course.teacherId) || null, ['id', 'fullName']),
+  }));
+}
+
+async function findPublishedPage(pageValue, limitValue) {
+  const { page, limit } = parsePagination(pageValue, limitValue);
+  const [result] = await Course.aggregate([...publishedPipeline(), { $facet: {
+    data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+    count: [{ $count: 'total' }],
+  } }]);
+  const total = result.count[0]?.total || 0;
+  const byId = await loadTeachers(result.data);
+  return {
+    data: result.data.map(course => serializeCourse({ ...course, teacher: byId.get(course.teacherId) || null })),
+    total, page, limit, totalPages: Math.ceil(total / limit),
+  };
+}
+
+async function findPublishedDetail(filter) {
+  const course = await Course.findOne({ ...filter, status: 'published' }).sort({ createdAt: -1, id: -1 }).lean();
+  if (!course) return null;
+  const [teacher, syllabus] = await Promise.all([
+    course.teacherId ? Teacher.findOne({ id: course.teacherId }).lean() : null,
+    Syllabus.find({ courseId: course.id }).sort({ orderIndex: 1, id: 1 }).lean(),
+  ]);
+  return serializeCourse({ ...course, teacher, syllabus });
+}
+
+async function findPublishedById(id) { return findPublishedDetail({ id }); }
+async function findPublishedByGroup(courseGroupId) { return findPublishedDetail({ courseGroupId }); }
+
+async function findMine(actor) {
+  const teacherId = await teacherForDraft(actor);
+  const courses = await Course.aggregate([
+    { $match: { teacherId } },
+    { $sort: { updatedAt: -1, createdAt: -1, id: -1 } },
+    { $group: { _id: { group: { $ifNull: ['$courseGroupId', null] }, id: { $cond: [{ $eq: [{ $ifNull: ['$courseGroupId', null] }, null] }, '$id', null] } }, course: { $first: '$$ROOT' } } },
+    { $replaceRoot: { newRoot: '$course' } },
+    { $sort: { updatedAt: -1, createdAt: -1, id: -1 } },
+  ]);
+  return courses.map(serializeCourse);
+}
+
+module.exports = { create, update, createDraft, getDraft, updateDraft, publishDraft, unpublish, findPublished, findPublishedPage, findPublishedById, findPublishedByGroup, findMine, requireCourseAccess };

@@ -1,10 +1,10 @@
 ﻿const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { UserController } = require('../src/controllers/UserController');
-const { TeacherController } = require('../src/controllers/TeacherController');
+const UserController = require('../src/controllers/user.controller');
+const TeacherController = require('../src/controllers/teacher.controller');
 const { AuthController } = require('../src/controllers/AuthControllers');
-const { UserService } = require('../src/services/UserService');
-const { TeacherService } = require('../src/services/TeacherService');
+const { UserService } = require('../src/services/user.service');
+const { TeacherService } = require('../src/services/teacher.service');
 const { AuthService } = require('../src/services/AuthService');
 const { successHandler } = require('../src/utils/responseHandler');
 function response() { return { code: 200, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; }, cookie() {}, clearCookie() {} }; }
@@ -15,9 +15,9 @@ test('user and teacher responses omit identity secrets including create and nest
   const originals = [UserService.getAllUser, TeacherService.getAllTeachers, TeacherService.createTeacher];
   UserService.getAllUser = async () => [secretUser]; TeacherService.getAllTeachers = async () => [teacher]; TeacherService.createTeacher = async () => ({ teacher, generatedPassword: '123456' });
   try {
-    let res = response(); await UserController.getAllUsers({}, res); checkSafe(res.body); assert.equal(res.body.data[0].fullName, 'A');
-    res = response(); await TeacherController.getAllTeachers({}, res); checkSafe(res.body); assert.equal(res.body.data[0].user.fullName, 'A');
-    res = response(); await TeacherController.createTeacher({ body: {} }, res); assert.equal(res.body.data.generatedPassword, '123456'); checkSafe(res.body.data.teacher);
+    let res = response(); await UserController.getAll({ user: { id: 1, role: 'admin' } }, res); checkSafe(res.body); assert.equal(res.body.data[0].fullName, 'A');
+    res = response(); await TeacherController.getAll({}, res); checkSafe(res.body); assert.equal(res.body.data[0].user.fullName, 'A');
+    res = response(); await TeacherController.create({ validated: { body: {} }, user: { id: 1, role: 'admin' } }, res); assert.equal(res.body.data.generatedPassword, '123456'); checkSafe(res.body.data.teacher);
   } finally { [UserService.getAllUser, TeacherService.getAllTeachers, TeacherService.createTeacher] = originals; }
 });
 test('nested identity relations are serialized on other success envelopes', () => {
@@ -30,7 +30,7 @@ test('auth and user controllers hide untrusted errors and return matching status
   UserService.updateProfile = async () => { throw Object.assign(new Error('secret-internal'), {status: 422}); };
   try {
     let res = response(); await AuthController.login({ body: {} }, res); assert.equal(res.code, 500); assert.doesNotMatch(res.body.message, /secret-internal/);
-    res = response(); await UserController.updateProfile({ user: { id: 1 }, body: {} }, res); assert.equal(res.code, 500); assert.equal(res.body.status, 500); assert.doesNotMatch(res.body.message, /secret-internal/);
+    res = response(); await assert.rejects(UserController.updateProfile({ user: { id: 1 }, validated: { body: {} } }, res), /secret-internal/);
   } finally { AuthService.loginUser = oldLogin; UserService.updateProfile = oldUpdate; }
 });
 test('password change returns safe client errors with matching HTTP and envelope status', async () => {
@@ -39,8 +39,7 @@ test('password change returns safe client errors with matching HTTP and envelope
   UserService.changePassword = async () => { throw new AppError(400, 'Incorrect password'); };
   try {
     const res = response();
-    await UserController.changePassword({ user: { id: 1 }, body: { currentPassword: 'bad', newPassword: 'new' } }, res);
-    assert.equal(res.code, 400); assert.equal(res.body.status, 400); assert.equal(res.body.message, 'Incorrect password');
+    await assert.rejects(UserController.changePassword({ user: { id: 1 }, validated: { body: { currentPassword: 'bad', newPassword: 'new' } } }, res), error => error.status === 400 && error.message === 'Incorrect password');
   } finally { UserService.changePassword = old; }
 });
 test('user model normalizes email, preserves password hash and has sparse Google identity uniqueness', async () => {
@@ -63,8 +62,9 @@ test('registration stores a hashed OTP and password under normalized email with 
   const ids = require('../src/services/id.service');
   const { EmailService } = require('../src/services/EmailService');
   const bcrypt = require('bcrypt');
-  const oldUser = process.env.EMAIL_USER, oldPass = process.env.EMAIL_PASS;
+  const oldUser = process.env.EMAIL_USER, oldPass = process.env.EMAIL_PASS, oldSecret = process.env.ACCESS_TOKEN_SECRET;
   process.env.EMAIL_USER = 'test@example.test'; process.env.EMAIL_PASS = 'test-only';
+  process.env.ACCESS_TOKEN_SECRET = 'otp-test-key';
   const originals = [User.findOne, User.prototype.save, ids.getNextId, EmailService.sendOtpEmail];
   let saved, sent;
   User.findOne = () => ({ select: async () => null });
@@ -74,12 +74,14 @@ test('registration stores a hashed OTP and password under normalized email with 
   try {
     await AuthService.registerUser('User', '  A@EXAMPLE.TEST ', 'Pass!123');
     assert.equal(saved.id, 9); assert.equal(saved.email, 'a@example.test'); assert.equal(saved.role, 'student');
-    assert.notEqual(saved.otpHash, sent.otp); assert.equal(await bcrypt.compare(sent.otp, saved.otpHash), true);
+    const protectedOtp = require('node:crypto').createHmac('sha256', 'otp-test-key').update(sent.otp).digest('hex');
+    assert.notEqual(saved.otpHash, sent.otp); assert.equal(await bcrypt.compare(protectedOtp, saved.otpHash), true);
     assert.equal(await bcrypt.compare('Pass!123', saved.passwordHash), true); assert.equal(saved.otp, undefined);
-  } finally { [User.findOne, User.prototype.save, ids.getNextId, EmailService.sendOtpEmail] = originals; if (oldUser === undefined) delete process.env.EMAIL_USER; else process.env.EMAIL_USER = oldUser; if (oldPass === undefined) delete process.env.EMAIL_PASS; else process.env.EMAIL_PASS = oldPass; }
+  } finally { [User.findOne, User.prototype.save, ids.getNextId, EmailService.sendOtpEmail] = originals; if (oldUser === undefined) delete process.env.EMAIL_USER; else process.env.EMAIL_USER = oldUser; if (oldPass === undefined) delete process.env.EMAIL_PASS; else process.env.EMAIL_PASS = oldPass; if (oldSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET; else process.env.ACCESS_TOKEN_SECRET = oldSecret; }
 });
 test('OTP verification rejects expired and exhausted codes', async () => {
   const User = require('../src/models/user.model'); const bcrypt = require('bcrypt');
+  const oldSecret = process.env.ACCESS_TOKEN_SECRET; process.env.ACCESS_TOKEN_SECRET = 'otp-test-key';
   const original = User.findOneAndUpdate; let saved = 0;
   const user = { isVerified: false, otpHash: await bcrypt.hash('123456', 4), otpExpiresAt: new Date(Date.now() - 1000), otpAttempts: 0, save: async () => { saved++; } };
   User.findOneAndUpdate = () => ({ select: async () => user.otpExpiresAt > new Date() && user.otpAttempts < 5 ? user : null });
@@ -87,7 +89,7 @@ test('OTP verification rejects expired and exhausted codes', async () => {
     await assert.rejects(AuthService.verifyOtp('a@example.test', '123456'), e => e.status === 400);
     user.otpExpiresAt = new Date(Date.now() + 60000); user.otpAttempts = 5;
     await assert.rejects(AuthService.verifyOtp('a@example.test', '123456'), e => e.status === 400); assert.equal(user.isVerified, false); assert.equal(saved, 0);
-  } finally { User.findOneAndUpdate = original; }
+  } finally { User.findOneAndUpdate = original; if (oldSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET; else process.env.ACCESS_TOKEN_SECRET = oldSecret; }
 });
 test('user profile updates only allowed fields in Mongo while preserving role', async () => {
   const User = require('../src/models/user.model'); const original = User.findOne;
@@ -145,7 +147,9 @@ test('email integration refuses missing credentials before sending', async () =>
 });
 test('OTP verification increments failures, blocks after five, and consumes valid code', async () => {
   const User = require('../src/models/user.model'); const bcrypt = require('bcrypt'); const original = User.findOneAndUpdate;
-  const user = { id: 8, isVerified: false, otpHash: await bcrypt.hash('123456', 4), otpExpiresAt: new Date(Date.now() + 60000), otpAttempts: 0 };
+  const oldSecret = process.env.ACCESS_TOKEN_SECRET; process.env.ACCESS_TOKEN_SECRET = 'otp-test-key';
+  const protectedOtp = require('node:crypto').createHmac('sha256', 'otp-test-key').update('123456').digest('hex');
+  const user = { id: 8, isVerified: false, otpHash: await bcrypt.hash(protectedOtp, 4), otpExpiresAt: new Date(Date.now() + 60000), otpAttempts: 0 };
   User.findOneAndUpdate = (filter, update) => {
     if (update.$inc) return { select: async () => {
       if (user.isVerified || user.otpAttempts >= 5 || user.otpExpiresAt <= new Date()) return null;
@@ -158,7 +162,7 @@ test('OTP verification increments failures, blocks after five, and consumes vali
     for (let i = 0; i < 5; i++) await assert.rejects(AuthService.verifyOtp('a@example.test', '654321'), e => e.status === 400);
     assert.equal(user.otpAttempts, 5); await assert.rejects(AuthService.verifyOtp('a@example.test', '123456'), e => e.status === 400); assert.equal(user.isVerified, false);
     user.otpAttempts = 0; await AuthService.verifyOtp('a@example.test', '123456'); assert.equal(user.isVerified, true); assert.equal(user.otpHash, undefined);
-  } finally { User.findOneAndUpdate = original; }
+  } finally { User.findOneAndUpdate = original; if (oldSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET; else process.env.ACCESS_TOKEN_SECRET = oldSecret; }
 });
 test('user and teacher services reject non-admin management actors', async () => {
   const User = require('../src/models/user.model'), Teacher = require('../src/models/teacher.model');
@@ -189,7 +193,7 @@ test('Google login validates signing configuration before calling Google', async
 test('teacher upload path is passed as avatarUrl', async () => {
   const original = TeacherService.createTeacher; let captured;
   TeacherService.createTeacher = async data => { captured = data; return { teacher: { id: 1, fullName: 'T' }, generatedPassword: 'x' }; };
-  try { const res = response(); await TeacherController.createTeacher({ body: { fullName: 'T' }, file: { path: 'https://example.test/a.jpg' }, user: { id: 1, role: 'admin' } }, res); assert.equal(captured.avatarUrl, 'https://example.test/a.jpg'); }
+  try { const res = response(); await TeacherController.create({ validated: { body: { fullName: 'T' } }, file: { path: 'https://example.test/a.jpg' }, user: { id: 1, role: 'admin' } }, res); assert.equal(captured.avatarUrl, 'https://example.test/a.jpg'); }
   finally { TeacherService.createTeacher = original; }
 });
 test('login, refresh and logout preserve cookie names, options and lifetimes', async () => {
@@ -251,13 +255,13 @@ test('profile update response retains only the profile fields', async () => {
   const original = UserService.updateProfile;
   UserService.updateProfile = async () => ({ ...secretUser, phone: '123', isVerified: true, createdAt: new Date(), updatedAt: new Date() });
   try {
-    const res = response(); await UserController.updateProfile({ user: { id: 1, role: 'student' }, body: {} }, res);
+    const res = response(); await UserController.updateProfile({ user: { id: 1, role: 'student' }, validated: { body: {} } }, res);
     assert.deepEqual(Object.keys(res.body.data).sort(), ['avatarUrl', 'email', 'fullName', 'id', 'phone', 'role'].filter(key => key !== 'avatarUrl').sort());
   } finally { UserService.updateProfile = original; }
 });
 test('profile validation errors retain their safe status and message', async () => {
   const old = UserService.updateProfile; const { AppError } = require('../src/utils/app-error');
   UserService.updateProfile = async () => { throw new AppError(400, 'Invalid phone'); };
-  try { const res = response(); await UserController.updateProfile({ user: { id: 1, role: 'student' }, body: {} }, res); assert.equal(res.code, 400); assert.equal(res.body.status, 400); assert.equal(res.body.message, 'Invalid phone'); }
+  try { await assert.rejects(UserController.updateProfile({ user: { id: 1, role: 'student' }, validated: { body: {} } }, response()), error => error.status === 400 && error.message === 'Invalid phone'); }
   finally { UserService.updateProfile = old; }
 });

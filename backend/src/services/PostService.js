@@ -1,31 +1,13 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PostService = void 0;
 const DataSource_1 = require("../models/DataSource");
 const Post_1 = require("../models/entities/Post");
-const sanitize_html_1 = __importDefault(require("sanitize-html"));
+const { sanitizePostHtml } = require('../utils/sanitize-post-html');
 const postRepo = DataSource_1.AppDataSource.getRepository(Post_1.Post);
-// Cấu hình sanitize: cho phép các tag rich-text cần thiết (khớp với style trong PostDetail.tsx)
-// nhưng loại bỏ script, iframe, và mọi thuộc tính nguy hiểm (onerror, onclick, javascript:...)
-const SANITIZE_OPTIONS = {
-    allowedTags: [
-        'h1', 'h2', 'h3', 'p', 'br', 'strong', 'em', 'u', 's',
-        'ul', 'ol', 'li', 'a', 'img', 'blockquote',
-        'code', 'pre', 'table', 'thead', 'tbody', 'tr', 'th', 'td'
-    ],
-    allowedAttributes: {
-        a: ['href', 'target', 'rel'],
-        img: ['src', 'alt', 'width', 'height'],
-    },
-    // Chỉ cho phép link/ảnh dùng giao thức an toàn, chặn javascript:, data: (trừ ảnh cần whitelist riêng nếu dùng base64)
-    allowedSchemes: ['http', 'https', 'mailto'],
-    transformTags: {
-        a: sanitize_html_1.default.simpleTransform('a', { rel: 'noopener noreferrer' }),
-    },
-};
+function sanitizeStoredPost(post) {
+    return post && typeof post.content === 'string' ? { ...post, content: sanitizePostHtml(post.content) } : post;
+}
 class PostService {
     static async getAllPublishedPost() {
         return postRepo.find({
@@ -67,10 +49,10 @@ class PostService {
         };
     }
     static async getBySlug(slug) {
-        return postRepo.findOne({ where: { slug } });
+        return sanitizeStoredPost(await postRepo.findOne({ where: { slug } }));
     }
     static async getPostById(id) {
-        return postRepo.findOne({ where: { id } });
+        return sanitizeStoredPost(await postRepo.findOne({ where: { id } }));
     }
     static async createPost(data) {
         if (!data.slug && data.title) {
@@ -78,7 +60,7 @@ class PostService {
         }
         // ✅ Sanitize nội dung HTML trước khi lưu vào DB
         if (data.content) {
-            data.content = (0, sanitize_html_1.default)(data.content, SANITIZE_OPTIONS);
+            data.content = sanitizePostHtml(data.content);
         }
         const post = postRepo.create(data);
         return postRepo.save(post);
@@ -86,10 +68,10 @@ class PostService {
     static async updatePost(id, data) {
         // ✅ Sanitize nội dung HTML trước khi cập nhật vào DB
         if (data.content) {
-            data.content = (0, sanitize_html_1.default)(data.content, SANITIZE_OPTIONS);
+            data.content = sanitizePostHtml(data.content);
         }
         await postRepo.update(id, data);
-        return postRepo.findOne({ where: { id } });
+        return sanitizeStoredPost(await postRepo.findOne({ where: { id } }));
     }
     static async deletePost(id) {
         return postRepo.delete(id);

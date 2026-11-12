@@ -11,9 +11,8 @@ class UserService {
   static async getUserById(id, actor) { requireAdmin(actor); return User.findOne({ id }); }
   static async deleteUser(id, actor) {
     requireAdmin(actor);
-    const user = await User.findOneAndDelete({ id });
-    if (!user) throw new AppError(404, 'User not found');
-    return user;
+    // Các đăng ký và thanh toán vẫn ở SQL; chưa thể đảm bảo toàn vẹn khi xóa tại MongoDB.
+    throw new AppError(409, 'Chưa thể xóa người dùng trong khi dữ liệu liên quan đang được chuyển đổi');
   }
   static async updateProfile(userId, data, actor) {
     requireOwner(userId, actor);

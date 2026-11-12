@@ -14,6 +14,9 @@ for (const key of ['REFRESH_TOKEN_SECRET', 'PAYOS_CLIENT_ID', 'PAYOS_API_KEY', '
 dotenv.config = () => ({});
 const originalLoad = Module._load;
 Module._load = function(request, parent, ...rest) {
+  if (request.endsWith('/user.controller') || request.endsWith('/teacher.controller')) {
+    return new Proxy({}, { get: () => (req, res) => res.status(204).end() });
+  }
   if (request.includes('/controllers/')) {
     return new Proxy({}, { get: () => new Proxy({}, { get: (_, name) => (req, res) => {
       if (name === 'login') throw new Error('private-contract-error');
@@ -273,7 +276,7 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     const actual = router.stack.filter(layer => layer.route).flatMap(layer => Object.keys(layer.route.methods).map(method => `${method.toUpperCase()} ${layer.route.path}`));
     assert.deepEqual(actual, routes, file);
     assert.deepEqual(Object.keys(router.params).sort(), parameters[file].sort(), `${file} params`);
-    for (const name of parameters[file]) assert.equal(router.params[name][0].name, 'validatePositiveIntegerParam', `${file} ${name}`);
+    for (const name of parameters[file]) assert.ok(['validatePositiveIntegerParam', 'validateId'].includes(router.params[name][0].name), `${file} ${name}`);
   }
 });
 
@@ -680,7 +683,12 @@ test('all registered routes enforce their declared authentication and roles', as
   const cookies = Object.fromEntries(['student', 'teacher', 'admin'].map(role => [role, `access_token=${jwt.sign({role}, 'contract-secret')}`]));
   try {
     for (const [method, path, boundary] of cases) {
-      const call = cookie => fetch(base + path, { method, headers: { origin: 'http://localhost:5173', ...(cookie ? { cookie } : {}) } });
+      const identityWrite = ['POST', 'PUT'].includes(method) && (path.startsWith('/api/teachers') || path.startsWith('/api/users/'));
+      const call = cookie => fetch(base + path, {
+        method,
+        headers: { origin: 'http://localhost:5173', ...(cookie ? { cookie } : {}), ...(identityWrite ? { 'content-type': 'application/json' } : {}) },
+        ...(identityWrite ? { body: JSON.stringify({ fullName: 'Teacher', email: 't@example.test', currentPassword: 'old', newPassword: 'newpass' }) } : {}),
+      });
       const expectedPublic = path === '/api/auth/login' ? 500 : 204;
       assert.equal((await call()).status, boundary === 'public' ? expectedPublic : 401, `${method} ${path} anonymous`);
       if (boundary !== 'public') {
@@ -807,18 +815,16 @@ test('payment controller contract returns the payment fields and webhook acknowl
   assert.deepEqual(res.body, { error: 0, message: 'ok', data: null });
 });
 
-test('teacher controller preserves HTTP 200 for error envelopes', async () => {
+test('teacher controller propagates a not-found error', async () => {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {
-    if (request === '../services/TeacherService') return { TeacherService: { getTeacherById: async () => null } };
+    if (request === '../services/teacher.service') return { TeacherService: { getTeacherById: async () => null } };
     return original.call(this, request, parent, ...rest);
   };
   let controller;
-  try { controller = require('../src/controllers/TeacherController').TeacherController; } finally { Module._load = original; }
+  try { controller = require('../src/controllers/teacher.controller'); } finally { Module._load = original; }
   const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await controller.getTeacherById({ params: { id: '1' } }, res);
-  assert.equal(res.code, 200);
-  assert.equal(res.body.status, 404);
+  await assert.rejects(controller.getOne({ validated: { id: 1 } }, res), error => error.status === 404);
 });
 
 test('syllabus course IDs convert numeric strings but preserve other strings', () => {
@@ -837,20 +843,17 @@ test('syllabus course IDs convert numeric strings but preserve other strings', (
 test('password change returns matching HTTP status for success and validation errors', async () => {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {
-    if (request === '../services/UserService') return { UserService: { changePassword: async () => ({ message: 'changed' }) } };
+    if (request === '../services/user.service') return { UserService: { changePassword: async () => ({ message: 'changed' }) } };
     return original.call(this, request, parent, ...rest);
   };
   let controller;
-  try { controller = require('../src/controllers/UserController').UserController; } finally { Module._load = original; }
+  try { controller = require('../src/controllers/user.controller'); } finally { Module._load = original; }
   const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await controller.changePassword({ user: { id: 7 }, body: { currentPassword: 'old', newPassword: 'new' } }, res);
+  await controller.changePassword({ user: { id: 7 }, validated: { body: { currentPassword: 'old', newPassword: 'new' } } }, res);
   assert.equal(res.code, 200);
   assert.deepEqual(res.body, { status: 200, message: 'changed', data: null });
-  await controller.changePassword({ user: { id: 7 }, body: {} }, res);
-  assert.equal(res.code, 400);
-  assert.equal(res.body.status, 400);
-  assert.equal(typeof res.body.message, 'string');
-  assert.equal('data' in res.body, false);
+  const { validatePassword } = require('../src/middlewares/identity-validation.middleware');
+  assert.throws(() => validatePassword({}), error => error.status === 400);
 });
 
 test('draft update passes the input and returns the saved course envelope', async () => {

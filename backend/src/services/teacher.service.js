@@ -54,15 +54,8 @@ class TeacherService {
   }
   static async deleteTeacher(id, actor) {
     requireAdmin(actor);
-    const session = await mongoose.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const teacher = await Teacher.findOneAndDelete({ id }, { session });
-        if (!teacher) throw new AppError(404, 'Teacher not found');
-        if (teacher.userId) await User.deleteOne({ id: teacher.userId }, { session });
-      });
-    } finally { await session.endSession(); }
-    return true;
+    // Khóa học và lớp vẫn ở SQL nên không thể kiểm tra và xóa nguyên tử với MongoDB.
+    throw new AppError(409, 'Chưa thể xóa giáo viên trong khi dữ liệu liên quan đang được chuyển đổi');
   }
 }
 module.exports = { TeacherService };

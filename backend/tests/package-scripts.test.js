@@ -10,6 +10,7 @@ test('package scripts run JavaScript source and migrations', () => {
   assert.equal(pkg.scripts.test, 'node --test --test-concurrency=1 "tests/**/*.test.js" "src/**/*.test.js"');
   assert.match(pkg.scripts.start, /src\/server\.js/);
   assert.match(pkg.scripts.dev, /src\/server\.js/);
+  assert.match(pkg.scripts.dev, /^nodemon\s/);
   for (const command of Object.values(pkg.scripts)) assert.doesNotMatch(command, /ts-node|\btsc\b|dist\/.*\.js/);
   for (const operation of ['generate', 'show', 'run', 'revert']) {
     assert.match(pkg.scripts[`migration:${operation}`], /src\/models\/DataSource\.js/);

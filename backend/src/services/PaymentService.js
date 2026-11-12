@@ -63,10 +63,10 @@ class PaymentService {
     }
     static getCourseAmount(course) {
         const rawAmount = Number(course.discountPrice ?? course.price ?? 0);
-        if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+        if (!Number.isSafeInteger(rawAmount) || rawAmount <= 0) {
             throw new Error('Khóa học chưa có giá hợp lệ để thanh toán');
         }
-        return Math.round(rawAmount);
+        return rawAmount;
     }
     static getCoursePaymentDescription(courseId) {
         return `THANH TOAN KHOA HOC ${courseId}`.slice(0, 25);
@@ -206,6 +206,10 @@ class PaymentService {
             throw new Error(this.toPayOSErrorMessage(error));
         }
         const orderCode = String(webhookData.orderCode);
+        const order = await this.orderRepository.findOne({ where: { orderCode } });
+        if (!order || !Number.isSafeInteger(webhookData.amount) || webhookData.amount !== order.amount) {
+            throw new Error('Webhook order or amount does not match');
+        }
         const paymentStatusCode = webhookData.code;
         const note = webhookData.desc || null;
         const transactionId = webhookData.reference || webhookData.paymentLinkId;

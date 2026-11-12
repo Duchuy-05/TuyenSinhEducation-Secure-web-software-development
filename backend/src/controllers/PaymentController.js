@@ -50,8 +50,8 @@ class PaymentController {
             return response.status(200).json({ error: 0, message: 'ok', data: null });
         }
         catch (error) {
-            console.error('Webhook error:', error);
-            return response.status(200).json({ error: 0, message: 'received', data: null });
+            console.error('Không thể xử lý webhook thanh toán');
+            return response.status(500).json({ error: 1, message: 'Không thể xử lý webhook', data: null });
         }
     }
 }

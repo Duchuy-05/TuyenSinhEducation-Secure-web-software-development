@@ -1,4 +1,4 @@
-const teacherService = require('../services/teacher.service');
+const { TeacherService } = require('../services/teacher.service');
 const { AppError } = require('../utils/app-error');
 const { successHandler } = require('../utils/response-handler');
 const { serializeTeacher } = require('../serializers/teacher.serializer');
@@ -17,35 +17,36 @@ function buildTeacherData(req) {
 // GET /api/teachers?page=1&limit=10&search=abc
 async function getPaginated(req, res) {
     const { page, limit, search } = req.validated.query;
-    const teachers = await teacherService.findPaginated(page, limit, search);
+    const teachers = await TeacherService.getAllTeachersPagination(page, limit, search);
     const data = { ...teachers, data: teachers.data.map(toTeacherResponse) };
     return res.status(200).json(successHandler(200, 'Lấy danh sách giáo viên thành công', data));
 }
 
 // GET /api/teachers/all
 async function getAll(req, res) {
-    const teachers = await teacherService.findAll();
+    const teachers = await TeacherService.getAllTeachers();
     const data = teachers.map(toTeacherResponse);
     return res.status(200).json(successHandler(200, 'Lấy danh sách giáo viên thành công', data));
 }
 
 // GET /api/teachers/:id
 async function getOne(req, res) {
-    const teacher = await teacherService.findById(req.validated.id); // service tự ném 404
+    const teacher = await TeacherService.getTeacherById(req.validated.id);
+    if (!teacher) throw new AppError(404, 'Không tìm thấy giáo viên');
     const data = toTeacherResponse(teacher);
     return res.status(200).json(successHandler(200, 'Lấy thông tin giáo viên thành công', data));
 }
 
 // POST /api/teachers
 async function create(req, res) {
-    const result = await teacherService.create(buildTeacherData(req), getActor(req));
+    const result = await TeacherService.createTeacher(buildTeacherData(req), getActor(req));
     const data = { ...result, teacher: toTeacherResponse(result.teacher) };
     return res.status(201).json(successHandler(201, 'Tạo giáo viên thành công', data));
 }
 
 // PUT /api/teachers/:id (endpoint cũ giữ PUT)
 async function update(req, res) {
-    const teacher = await teacherService.update(req.validated.id, buildTeacherData(req), getActor(req));
+    const teacher = await TeacherService.updateTeacher(req.validated.id, buildTeacherData(req), getActor(req));
     const data = toTeacherResponse(teacher);
     return res.status(200).json(successHandler(200, 'Cập nhật giáo viên thành công', data));
 }
@@ -53,7 +54,7 @@ async function update(req, res) {
 // DELETE /api/teachers/:id
 async function remove(req, res) {
     // MongoDB không có khóa ngoại: service phải ném AppError(409) nếu giáo viên còn khóa học liên kết
-    await teacherService.remove(req.validated.id, getActor(req));
+    await TeacherService.deleteTeacher(req.validated.id, getActor(req));
     return res.status(200).json(successHandler(200, 'Xóa giáo viên thành công'));
 }
 
