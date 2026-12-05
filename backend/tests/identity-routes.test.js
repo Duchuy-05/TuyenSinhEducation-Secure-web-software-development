@@ -1,26 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-test('identity routers load with their real controllers', () => {
+test('identity endpoints validate IDs and profiles before calling services', async () => {
+  // Router upload nạp cấu hình Cloudinary, nên cần biến giả trước khi require router.
   process.env.CLOUDINARY_CLOUD_NAME = 'test';
   process.env.CLOUDINARY_API_KEY = 'test';
   process.env.CLOUDINARY_API_SECRET = 'test';
-  assert.ok(require('../src/routers/user.router'));
-  assert.ok(require('../src/routers/teacher.router'));
-});
-
-test('identity controllers expose the handlers registered by their routers', () => {
-  const user = require('../src/controllers/user.controller');
-  const teacher = require('../src/controllers/teacher.controller');
-  for (const name of ['getAll', 'getOne', 'remove', 'updateProfile', 'changePassword']) {
-    assert.equal(typeof user[name], 'function');
-  }
-  for (const name of ['getAll', 'getPaginated', 'getOne', 'create', 'update', 'remove', 'uploadAvatar']) {
-    assert.equal(typeof teacher[name], 'function');
-  }
-});
-
-test('identity endpoints validate IDs and profiles before calling services', async () => {
   const express = require('express');
   const jwt = require('jsonwebtoken');
   const { sendError } = require('../src/middlewares/error.middleware');

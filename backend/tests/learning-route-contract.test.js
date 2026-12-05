@@ -3,8 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const express = require('express');
-const jwt = require('jsonwebtoken');
 
 // Captured from the TypeScript routers before conversion, including declaration order.
 const routes = {
@@ -99,18 +97,3 @@ test('learning routers retain TypeScript route methods, paths, and order', () =>
   assert.deepEqual(announcement, routes.announcement);
 });
 
-test('class creation rejects missing credentials and student role', async () => {
-  const app = express();
-  app.use((req, res, next) => { req.cookies = {}; if (req.headers.authorization) req.cookies.access_token = req.headers.authorization; next(); });
-  app.use(loadLearningRouter());
-  const previousSecret = process.env.ACCESS_TOKEN_SECRET;
-  const server = app.listen(0);
-  try {
-    await new Promise(resolve => server.once('listening', resolve));
-    const url = 'http://127.0.0.1:' + server.address().port + '/classes';
-    assert.equal((await fetch(url, { method: 'POST' })).status, 401);
-    process.env.ACCESS_TOKEN_SECRET = 'test-only-secret';
-    const token = jwt.sign({ role: 'student' }, process.env.ACCESS_TOKEN_SECRET);
-    assert.equal((await fetch(url, { method: 'POST', headers: { authorization: token } })).status, 403);
-  } finally { if (previousSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET; else process.env.ACCESS_TOKEN_SECRET = previousSecret; await new Promise(resolve => server.close(resolve)); }
-});

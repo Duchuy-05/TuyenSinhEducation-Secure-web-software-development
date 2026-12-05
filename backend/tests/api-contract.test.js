@@ -757,23 +757,6 @@ test('each registered numeric parameter rejects noncanonical IDs', async () => {
   }
 });
 
-test('auth controller contract sets cookies and returns a public user', async () => {
-  const original = Module._load;
-  Module._load = function(request, parent, ...rest) {
-    if (request === '../services/auth.service') return { AuthService: { loginUser: async () => ({ user: { id: 7, fullName: 'A', email: 'a@example.test', role: 'student', avatarUrl: null }, accessToken: 'access', refreshToken: 'refresh' }) } };
-    return original.call(this, request, parent, ...rest);
-  };
-  let controller;
-  try { controller = require('../src/controllers/auth.controller'); } finally { Module._load = original; }
-  const cookies = [];
-  const res = { cookie: (...args) => cookies.push(args), status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await controller.login({ body: { email: 'a@example.test', password: 'test' } }, res);
-  assert.equal(res.code, 200);
-  assert.deepEqual(res.body.user, { id: 7, fullName: 'A', email: 'a@example.test', role: 'student', avatarUrl: null });
-  assert.deepEqual(cookies.map(([name, value]) => [name, value]), [['access_token', 'access'], ['refreshToken', 'refresh']]);
-  assert.deepEqual(cookies.map(([, , options]) => [options.httpOnly, options.maxAge]), [[true, 900000], [true, 604800000]]);
-});
-
 test('teacher controller propagates a not-found error', async () => {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {

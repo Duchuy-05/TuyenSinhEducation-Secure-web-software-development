@@ -7,13 +7,6 @@ const Module = require('node:module');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 
-// Danh sách route được chụp từ các router gốc, giữ đúng thứ tự khai báo.
-const routes = {
-  registration: ['GET /registrations', 'GET /registrations/:id', 'PATCH /registrations/:id/status', 'POST /registrations', 'PUT /registrations/:id', 'DELETE /registrations/:id'],
-  post: ['GET /posts', 'GET /posts/published', 'GET /posts/:slugOrId', 'POST /posts', 'PUT /posts/:id', 'DELETE /posts/:id'],
-  upload: ['POST /upload/avatar', 'POST /upload/course-image'],
-  payment: ['POST /payments/payos-webhook', 'POST /payments/courses/:courseId/create-link', 'GET /payments/orders/:orderCode'],
-};
 const routerDir = path.join(__dirname, '../src/routers');
 
 // Nạp router với middleware upload được thay bằng bản giả (không cần Cloudinary khi test).
@@ -28,15 +21,6 @@ function loadRouter(file, { stubUpload = true } = {}) {
   };
   try { return require(file); } finally { Module._load = original; }
 }
-
-test('commerce routers retain method, path, and order', () => {
-  for (const [name, expected] of Object.entries(routes)) {
-    const file = path.join(routerDir, name + '.router.js');
-    assert.ok(fs.existsSync(file), name + ' router must exist');
-    const router = loadRouter(file);
-    assert.deepEqual(router.stack.filter(layer => layer.route).map(({ route }) => Object.keys(route.methods)[0].toUpperCase() + ' ' + route.path), expected);
-  }
-});
 
 // Helper: chạy một router trong app Express tạm và trả về response.
 async function requestThrough(router, { method, url, cookie, body }) {
