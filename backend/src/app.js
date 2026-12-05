@@ -12,15 +12,15 @@ const { requireCookieOrigin } = require('./middlewares/checkOrigin.middleware');
 const { inputGuard } = require("./middlewares/inputGuard.middleware");
 
 // Routers (mỗi file router cần: module.exports = router)
-const authRouter = require("./routers/auth.router").default;
-const userRouter = require("./routers/user.router").default;
-const teacherRouter = require("./routers/teacher.router").default;
-const registrationRouter = require("./routers/registration.router").default;
-const postRouter = require("./routers/post.router").default;
-const learningRouter = require("./routers/staging/learning");
-const announcementRouter = require("./routers/announcement.router").default;
-const uploadRouter = require("./routers/upload.router").default;
-const paymentRouter = require("./routers/payment.router").default;
+const authRouter = require("./routers/auth.router");
+const userRouter = require("./routers/user.router");
+const teacherRouter = require("./routers/teacher.router");
+const learningRouter = require("./routers/learning.router");
+const registrationRouter = require("./routers/registration.router");
+const postRouter = require("./routers/post.router");
+const announcementRouter = require("./routers/announcement.router");
+const uploadRouter = require("./routers/upload.router");
+const paymentRouter = require("./routers/payment.router");
 
 // ===== 2. Khởi tạo =====
 

@@ -66,7 +66,6 @@ test('error middleware handles malformed JSON through the Express app', async ()
   dotenv.config = () => ({});
   Module._load = function(request, parent, ...rest) {
     if (request.endsWith('/upload.middleware')) return new Proxy({}, { get: () => ({ single: () => (req, res, next) => next() }) });
-    if (request.endsWith('/models/DataSource')) return { AppDataSource: { getRepository: () => ({}) } };
     return original.call(this, request, parent, ...rest);
   };
   let createApp;

@@ -21,8 +21,8 @@ test('pending content routes validate input and enforce access before calling se
   };
   let postRouter, announcementRouter;
   try {
-    postRouter = require('../src/routers/pending/post.router');
-    announcementRouter = require('../src/routers/pending/announcement.router');
+    postRouter = require('../src/routers/post.router');
+    announcementRouter = require('../src/routers/announcement.router');
   } finally { Module._load = original; }
   const app = express();
   app.use(express.json()); app.use(require('cookie-parser')());

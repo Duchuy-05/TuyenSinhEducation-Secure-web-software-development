@@ -48,15 +48,25 @@ async function update(id, data, actor) {
   return course.save();
 }
 
-// Xóa khóa học theo quy tắc của bản SQL: lớp học đang chặn xóa; syllabus và thanh toán bị xóa theo;
-// đăng ký giữ lại nhưng bỏ liên kết courseId.
+// Xóa khóa học. Quy tắc:
+// - Chặn (409) nếu còn lớp học liên kết.
+// - Chặn (409) nếu đã có thanh toán thành công (status 'paid'): tiền đã nhận, không được xóa mất dữ liệu.
+// - Giáo trình (syllabus) là nội dung thuộc khóa học nên bị xóa theo.
+// - Đăng ký (registration) được giữ lại nhưng bỏ liên kết courseId.
 async function remove(id, actor) {
   if (!actor || actor.role !== 'admin') throw new AppError(403, 'Không có quyền xóa khóa học');
+
   const course = await Course.findOne({ id });
   if (!course) throw new AppError(404, 'Không tìm thấy khóa học');
-  if (await LearningClass.exists({ courseId: id })) throw new AppError(409, 'Không thể xóa khóa học đang có lớp học');
+
+  if (await LearningClass.exists({ courseId: id })) {
+    throw new AppError(409, 'Không thể xóa khóa học đang có lớp học');
+  }
+  if (await Payment.exists({ courseId: id, status: 'paid' })) {
+    throw new AppError(409, 'Không thể xóa khóa học đã có giao dịch thanh toán');
+  }
+
   await Syllabus.deleteMany({ courseId: id });
-  await Payment.deleteMany({ courseId: id });
   await Registration.updateMany({ courseId: id }, { $unset: { courseId: '' } });
   await Course.deleteOne({ id });
 }

@@ -2,10 +2,11 @@
 const assert = require('node:assert/strict');
 const UserController = require('../src/controllers/user.controller');
 const TeacherController = require('../src/controllers/teacher.controller');
-const { AuthController } = require('../src/controllers/AuthControllers');
+const authController = require('../src/controllers/auth.controller');
+const { sendError } = require('../src/middlewares/error.middleware');
 const { UserService } = require('../src/services/user.service');
 const { TeacherService } = require('../src/services/teacher.service');
-const { AuthService } = require('../src/services/AuthService');
+const { AuthService } = require('../src/services/auth.service');
 const { successHandler } = require('../src/utils/response-handler');
 function response() { return { code: 200, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; }, cookie() {}, clearCookie() {} }; }
 const secretUser = { id: 1, fullName: 'A', email: 'a@example.test', role: 'student', passwordHash: 'hash-secret', otp: 'otp-secret', otpExpiresAt: new Date(), googleId: 'google-secret' };
@@ -29,8 +30,15 @@ test('auth and user controllers hide untrusted errors and return matching status
   AuthService.loginUser = async () => { throw Object.assign(new Error('secret-internal'), {status: 422}); };
   UserService.updateProfile = async () => { throw Object.assign(new Error('secret-internal'), {status: 422}); };
   try {
-    let res = response(); await AuthController.login({ body: {} }, res); assert.equal(res.code, 500); assert.doesNotMatch(res.body.message, /secret-internal/);
-    res = response(); await assert.rejects(UserController.updateProfile({ user: { id: 1 }, validated: { body: {} } }, res), /secret-internal/);
+    // Controller không còn try/catch: lỗi lạ được ném lên và middleware sendError mới ẩn chi tiết.
+    let res = response();
+    let thrown;
+    try { await authController.login({ body: {} }, res); } catch (error) { thrown = error; }
+    assert.ok(thrown, 'login phải ném lỗi cho middleware xử lý');
+    sendError(thrown, {}, res, () => {});
+    assert.equal(res.code, 500);
+    assert.doesNotMatch(res.body.message, /secret-internal/);
+    res = response(); await assert.rejects(UserController.updateProfile({ user: { id: 1, role: 'student' }, validated: { body: {} } }, res), /secret-internal/);
   } finally { AuthService.loginUser = oldLogin; UserService.updateProfile = oldUpdate; }
 });
 test('password change returns safe client errors with matching HTTP and envelope status', async () => {
@@ -39,7 +47,7 @@ test('password change returns safe client errors with matching HTTP and envelope
   UserService.changePassword = async () => { throw new AppError(400, 'Incorrect password'); };
   try {
     const res = response();
-    await assert.rejects(UserController.changePassword({ user: { id: 1 }, validated: { body: { currentPassword: 'bad', newPassword: 'new' } } }, res), error => error.status === 400 && error.message === 'Incorrect password');
+    await assert.rejects(UserController.changePassword({ user: { id: 1, role: 'student' }, validated: { body: { currentPassword: 'bad', newPassword: 'new' } } }, res), error => error.status === 400 && error.message === 'Incorrect password');
   } finally { UserService.changePassword = old; }
 });
 test('user model normalizes email, preserves password hash and has sparse Google identity uniqueness', async () => {
@@ -60,7 +68,7 @@ test('teacher model preserves numeric identity and explicit user relation', asyn
 test('registration stores a hashed OTP and password under normalized email with a numeric ID', async () => {
   const User = require('../src/models/user.model');
   const ids = require('../src/services/id.service');
-  const { EmailService } = require('../src/services/EmailService');
+  const { EmailService } = require('../src/services/email.service');
   const bcrypt = require('bcrypt');
   const oldUser = process.env.EMAIL_USER, oldPass = process.env.EMAIL_PASS, oldSecret = process.env.ACCESS_TOKEN_SECRET;
   process.env.EMAIL_USER = 'test@example.test'; process.env.EMAIL_PASS = 'test-only';
@@ -108,7 +116,7 @@ test('teacher update ignores caller supplied ownership and role fields', async (
 test('login rate limit bounds repeated failures', async () => {
   const express = require('express'); const app = express(); app.use(express.json());
   const old = AuthService.loginUser; AuthService.loginUser = async () => { throw new (require('../src/utils/app-error').AppError)(401, 'Invalid'); };
-  app.use(require('../src/routers/auth.router').default); const server = app.listen(0);
+  app.use(require('../src/routers/auth.router')); const server = app.listen(0);
   try {
     const url = `http://127.0.0.1:${server.address().port}/login`; let res;
     for (let i = 0; i < 12; i++) res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'rate@example.test', password: 'bad' }) });
@@ -138,7 +146,7 @@ test('server configuration requires Mongo URI before integration imports', () =>
   assert.throws(() => validateEnv(env), /MONGODB_URI/);
 });
 test('email integration refuses missing credentials before sending', async () => {
-  const { EmailService } = require('../src/services/EmailService');
+  const { EmailService } = require('../src/services/email.service');
   const user = process.env.EMAIL_USER, pass = process.env.EMAIL_PASS, original = EmailService.transporter;
   delete process.env.EMAIL_USER; delete process.env.EMAIL_PASS; let sent = false;
   EmailService.transporter = { sendMail: async () => { sent = true; } };
@@ -202,16 +210,16 @@ test('login, refresh and logout preserve cookie names, options and lifetimes', a
   AuthService.verifyAndRefreshToken = async token => { assert.equal(token, 'refresh'); return 'new-access'; };
   function cookieResponse() { const r = response(); r.setCookies = []; r.cleared = []; r.cookie = (name, value, options) => { r.setCookies.push({ name, value, options }); return r; }; r.clearCookie = (name, options) => { r.cleared.push({ name, options }); return r; }; return r; }
   try {
-    let res = cookieResponse(); await AuthController.login({ body: {} }, res); assert.deepEqual(res.setCookies.map(c => c.name), ['access_token', 'refreshToken']);
+    let res = cookieResponse(); await authController.login({ body: {} }, res); assert.deepEqual(res.setCookies.map(c => c.name), ['access_token', 'refreshToken']);
     assert.equal(res.setCookies[0].options.httpOnly, true); assert.equal(res.setCookies[0].options.maxAge, 900000); assert.equal(res.setCookies[1].options.maxAge, 604800000); checkSafe(res.body);
-    res = cookieResponse(); await AuthController.refreshToken({ cookies: { refreshToken: 'refresh' } }, res); assert.deepEqual(res.setCookies.map(c => c.name), ['access_token']); assert.equal(res.setCookies[0].value, 'new-access');
-    res = cookieResponse(); await AuthController.logout({}, res); assert.deepEqual(res.cleared.map(c => c.name), ['access_token', 'refreshToken']);
+    res = cookieResponse(); await authController.refreshToken({ cookies: { refreshToken: 'refresh' } }, res); assert.deepEqual(res.setCookies.map(c => c.name), ['access_token']); assert.equal(res.setCookies[0].value, 'new-access');
+    res = cookieResponse(); await authController.logout({}, res); assert.deepEqual(res.cleared.map(c => c.name), ['access_token', 'refreshToken']);
   } finally { AuthService.loginUser = oldLogin; AuthService.verifyAndRefreshToken = oldRefresh; }
 });
 test('OTP and refresh routes rate limit repeated requests', async () => {
   const express = require('express'), cookieParser = require('cookie-parser'); const app = express(); app.use(express.json()); app.use(cookieParser());
   const old = AuthService.verifyOtp; AuthService.verifyOtp = async () => { throw new (require('../src/utils/app-error').AppError)(400, 'Invalid'); };
-  app.use(require('../src/routers/auth.router').default); const server = app.listen(0);
+  app.use(require('../src/routers/auth.router')); const server = app.listen(0);
   try {
     const base = `http://127.0.0.1:${server.address().port}`; let res;
     for (let i = 0; i < 11; i++) res = await fetch(base + '/verify-otp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'a@example.test', otp: '123456' }) }); assert.equal(res.status, 429);

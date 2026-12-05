@@ -11,4 +11,4 @@ router.get('/users/:id', verifyToken, isAdmin, controller.getOne);
 router.delete('/users/:id', verifyToken, isAdmin, controller.remove);
 router.put('/users/me', verifyToken, validateBody(validateProfile), controller.updateProfile);
 router.put('/users/me/password', verifyToken, checkOrigin, validateBody(validatePassword), controller.changePassword);
-exports.default = router;
+module.exports = router;

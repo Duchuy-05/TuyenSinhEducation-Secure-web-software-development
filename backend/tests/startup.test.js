@@ -48,22 +48,23 @@ test('startup rejects a database failure without listening', async () => {
 test('startup validates environment before importing application integrations', () => {
   const script = `require('dotenv').config = () => ({}); const Module = require('module'); const load = Module._load; Module._load = function(id, ...args) { if (id === './app') throw new Error('integration imported'); return load.call(this, id, ...args); }; require('./src/server').main().catch(e => { console.error(e.message); process.exitCode = 1; });`;
   const env = { ...process.env };
-  for (const key of ['ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET', 'PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'MYSQL_URL']) delete env[key];
+  for (const key of ['ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET', 'PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) delete env[key];
   const child = spawnSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), env, encoding: 'utf8', timeout: 3000 });
   assert.notEqual(child.status, 0);
   assert.match(child.stderr, /ACCESS_TOKEN_SECRET/);
   assert.doesNotMatch(child.stderr, /integration imported/);
 });
 
-test('environment loading runs once across startup and SQL configuration', () => {
-  const script = `const fs = require('fs'); const exists = fs.existsSync; fs.existsSync = p => String(p).endsWith('.env') || exists(p); let calls = 0; require('dotenv').config = () => { calls++; return {}; }; process.env.MYSQL_URL = 'mysql://dummy:dummy@localhost/test'; require('./src/config/env').loadEnv(); require('./src/config/database').loadDatabaseUrl(); if (calls !== 1) { console.error('dotenv calls:', calls); process.exit(1); }`;
+test('environment loading runs once across startup', () => {
+  const script = `const fs = require('fs'); const exists = fs.existsSync; fs.existsSync = p => String(p).endsWith('.env') || exists(p); let calls = 0; require('dotenv').config = () => { calls++; return {}; }; require('./src/config/env').loadEnv(); require('./src/config/env').loadEnv(); if (calls !== 1) { console.error('dotenv calls:', calls); process.exit(1); }`;
   const child = spawnSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 3000 });
   assert.equal(child.status, 0, child.stderr);
 });
 
 test('importing application does not listen', () => {
   const script = `require('./tests/startup-contract-preload.cjs'); const express = require('express'); express.application.listen = () => { throw new Error('unexpected listen'); }; require('./src/app');`;
-  const child = spawnSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 3000 });
+  // Loading the whole app takes ~1s on a cold start; allow headroom on a loaded machine.
+  const child = spawnSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 15000 });
   assert.equal(child.status, 0, child.stderr);
 });
 

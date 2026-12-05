@@ -41,8 +41,8 @@ test('content services enforce authorship and sanitize stored posts', { skip: !p
     const express = require('express');
     const app = express();
     app.use(express.json()); app.use(require('cookie-parser')());
-    app.use(require('../src/routers/pending/post.router'));
-    app.use(require('../src/routers/pending/announcement.router'));
+    app.use(require('../src/routers/post.router'));
+    app.use(require('../src/routers/announcement.router'));
     app.use(require('../src/middlewares/error.middleware').sendError);
     const server = app.listen(0);
     try {

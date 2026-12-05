@@ -75,12 +75,12 @@ function loadRouter(name) {
     if (request.endsWith('/upload.middleware')) return { uploadCourseImage: { single: () => (req, res, next) => next() } };
     return original.call(this, request, parent, ...rest);
   };
-  try { return require(routerPath(name)).default; } finally { Module._load = original; }
+  try { return require(routerPath(name)); } finally { Module._load = original; }
 }
 
 // The course, class, enrollment, schedule and syllabus routes are now served by one staging/learning router,
 // in the same per-domain order as the captured routes above.
-const learningRouterPath = path.join(__dirname, '../src/routers/staging/learning.js');
+const learningRouterPath = path.join(__dirname, '../src/routers/learning.router.js');
 const learningRoutes = [...routes.course, ...routes.class, ...routes.classenrollment, ...routes.schedule, ...routes.syllabus];
 function loadLearningRouter() {
   const original = Module._load;

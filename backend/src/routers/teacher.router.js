@@ -14,4 +14,4 @@ router.post('/teachers', verifyToken, isAdmin, validateBody(validateTeacher), co
 router.delete('/teachers/:id', verifyToken, isAdmin, controller.remove);
 router.put('/teachers/:id', verifyToken, isAdmin, validateBody(validateTeacher), controller.update);
 router.post('/upload', verifyToken, isAdmin, uploadAvatar.single('image'), handleUploadError, controller.uploadAvatar);
-exports.default = router;
+module.exports = router;

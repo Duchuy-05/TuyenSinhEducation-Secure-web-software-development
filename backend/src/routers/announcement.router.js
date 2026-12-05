@@ -1,16 +1,16 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const express_1 = require("express");
-const AnnouncementController_1 = require("../controllers/AnnouncementController");
-const auth_middleware_1 = require("../middlewares/auth.middleware");
-const User_1 = require("../models/entities/User");
-const validateParam_middleware_1 = require("../middlewares/validateParam.middleware");
-const announcementRouter = (0, express_1.Router)();
-announcementRouter.param('id', validateParam_middleware_1.validatePositiveIntegerParam);
-announcementRouter.get('/announcements/my', auth_middleware_1.verifyToken, AnnouncementController_1.AnnouncementController.getMyAnnouncements);
-announcementRouter.get('/announcements', AnnouncementController_1.AnnouncementController.getByClassId);
-announcementRouter.get('/announcements/:id', AnnouncementController_1.AnnouncementController.getById);
-announcementRouter.post('/announcements', auth_middleware_1.verifyToken, (0, auth_middleware_1.requireRoles)(User_1.UserRole.ADMIN, User_1.UserRole.TEACHER), AnnouncementController_1.AnnouncementController.create);
-announcementRouter.put('/announcements/:id', auth_middleware_1.verifyToken, (0, auth_middleware_1.requireRoles)(User_1.UserRole.ADMIN, User_1.UserRole.TEACHER), AnnouncementController_1.AnnouncementController.update);
-announcementRouter.delete('/announcements/:id', auth_middleware_1.verifyToken, (0, auth_middleware_1.requireRoles)(User_1.UserRole.ADMIN, User_1.UserRole.TEACHER), AnnouncementController_1.AnnouncementController.remove);
-exports.default = announcementRouter;
+// Router chưa mount: các endpoint đọc thông báo lớp yêu cầu xác thực và kiểm tra quyền lớp.
+const { Router } = require('express');
+const controller = require('../controllers/announcement.controller');
+const { verifyToken, requireRoles } = require('../middlewares/auth.middleware');
+const { validateId, validateClassQuery, validateAnnouncementBody } = require('../middlewares/content-validation.middleware');
+
+const router = Router();
+const requireStaff = requireRoles('admin', 'teacher');
+router.param('id', validateId);
+router.get('/announcements/my', verifyToken, controller.getMine);
+router.get('/announcements', verifyToken, validateClassQuery, controller.getByClass);
+router.get('/announcements/:id', verifyToken, controller.getOne);
+router.post('/announcements', verifyToken, requireStaff, validateAnnouncementBody(true), controller.create);
+router.put('/announcements/:id', verifyToken, requireStaff, validateAnnouncementBody(false), controller.update);
+router.delete('/announcements/:id', verifyToken, requireStaff, controller.remove);
+module.exports = router;

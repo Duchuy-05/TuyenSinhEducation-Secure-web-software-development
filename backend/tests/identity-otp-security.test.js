@@ -5,8 +5,8 @@ const { createHmac } = require('node:crypto');
 
 test('registration protects OTP with an application key before hashing', async () => {
   const User = require('../src/models/user.model');
-  const { AuthService } = require('../src/services/AuthService');
-  const { EmailService } = require('../src/services/EmailService');
+  const { AuthService } = require('../src/services/auth.service');
+  const { EmailService } = require('../src/services/email.service');
   const ids = require('../src/services/id.service');
   const previousEnv = { EMAIL_USER: process.env.EMAIL_USER, EMAIL_PASS: process.env.EMAIL_PASS, ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET };
   Object.assign(process.env, { EMAIL_USER: 'test@example.test', EMAIL_PASS: 'test', ACCESS_TOKEN_SECRET: 'otp-test-key' });
@@ -31,7 +31,7 @@ test('registration protects OTP with an application key before hashing', async (
 
 test('verification accepts only an OTP protected by the application key', async () => {
   const User = require('../src/models/user.model');
-  const { AuthService } = require('../src/services/AuthService');
+  const { AuthService } = require('../src/services/auth.service');
   const previousSecret = process.env.ACCESS_TOKEN_SECRET;
   process.env.ACCESS_TOKEN_SECRET = 'otp-test-key';
   const otpHash = await bcrypt.hash(createHmac('sha256', 'otp-test-key').update('123456').digest('hex'), 4);
@@ -75,7 +75,7 @@ test('auth endpoints reject requests with no JSON body as client errors', async 
   const express = require('express');
   const app = express();
   app.use(express.json());
-  app.use(require('../src/routers/auth.router').default);
+  app.use(require('../src/routers/auth.router'));
   const server = app.listen(0);
   try {
     const base = `http://127.0.0.1:${server.address().port}`;

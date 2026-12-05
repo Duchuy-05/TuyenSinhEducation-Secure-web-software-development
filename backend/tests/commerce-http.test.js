@@ -10,7 +10,7 @@ test('registration HTTP validates input, preserves response format and protects 
   registration.create = async data => { captured = data; return { id: 7, ...data, status: 'pending', passwordHash: 'secret', _id: 'private' }; };
   const app = express();
   app.use(express.json());
-  app.use(require('../src/routers/registration.mongo-router'));
+  app.use(require('../src/routers/registration.router'));
   app.use(sendError);
   const server = app.listen(0);
   try {
@@ -40,7 +40,7 @@ test('payment HTTP enforces authentication and forwards provider failures as err
   payment.createCoursePaymentLink = async () => ({ id: 1, orderCode: '12', amount: 5000, status: 'pending', qrCodeUrl: 'qr', checkoutUrl: 'checkout' });
   webhook.handlePayOSWebhook = async () => { throw new Error('private provider failure'); };
   const app = express(); app.use(express.json()); app.use(require('cookie-parser')());
-  app.use(require('../src/routers/payment.mongo-router')); app.use(sendError);
+  app.use(require('../src/routers/payment.router')); app.use(sendError);
   const server = app.listen(0);
   try {
     const base = `http://127.0.0.1:${server.address().port}`;

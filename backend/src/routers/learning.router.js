@@ -1,17 +1,17 @@
-// Router kiểm thử tích hợp; app.js giữ các route SQL cho đến khi chuyển đổi đồng bộ.
+// Router học tập (khóa học, lớp học, ghi danh, lịch học, giáo trình) dùng MongoDB.
 const { Router } = require('express');
-const course = require('../../controllers/course.controller');
-const syllabus = require('../../controllers/course-syllabus.controller');
-const classes = require('../../controllers/class.controller');
-const enrollment = require('../../controllers/class-enrollment.controller');
-const schedule = require('../../controllers/schedule.controller');
-const { verifyToken, isAdmin, requireRoles } = require('../../middlewares/auth.middleware');
-const { uploadCourseImage } = require('../../middlewares/upload.middleware');
-const { handleUploadError } = require('../../middlewares/handleUploadError.middleware');
-const { parseNumericId } = require('../../validators/id.validator');
-const { parsePagination } = require('../../security/inputValidation');
-const validators = require('../../validators/learning.validator');
-const { AppError } = require('../../utils/app-error');
+const course = require('../controllers/course.controller');
+const syllabus = require('../controllers/course-syllabus.controller');
+const classes = require('../controllers/class.controller');
+const enrollment = require('../controllers/class-enrollment.controller');
+const schedule = require('../controllers/schedule.controller');
+const { verifyToken, isAdmin, requireRoles } = require('../middlewares/auth.middleware');
+const { uploadCourseImage } = require('../middlewares/upload.middleware');
+const { handleUploadError } = require('../middlewares/handleUploadError.middleware');
+const { parseNumericId } = require('../validators/id.validator');
+const { parsePagination } = require('../security/inputValidation');
+const validators = require('../validators/learning.validator');
+const { AppError } = require('../utils/app-error');
 
 const router = Router();
 const staff = requireRoles('admin', 'teacher');

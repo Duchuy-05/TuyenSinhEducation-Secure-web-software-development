@@ -371,7 +371,7 @@ test('staged HTTP class endpoints persist and hydrate Mongo records', { skip: !p
   const app = express();
   app.use(express.json());
   app.use(require('cookie-parser')());
-  app.use(require('../src/routers/staging/learning'));
+  app.use(require('../src/routers/learning.router'));
   app.use(sendError);
   const server = app.listen(0);
   try {

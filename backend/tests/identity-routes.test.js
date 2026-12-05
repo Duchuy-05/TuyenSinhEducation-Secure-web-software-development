@@ -5,8 +5,8 @@ test('identity routers load with their real controllers', () => {
   process.env.CLOUDINARY_CLOUD_NAME = 'test';
   process.env.CLOUDINARY_API_KEY = 'test';
   process.env.CLOUDINARY_API_SECRET = 'test';
-  assert.ok(require('../src/routers/user.router').default);
-  assert.ok(require('../src/routers/teacher.router').default);
+  assert.ok(require('../src/routers/user.router'));
+  assert.ok(require('../src/routers/teacher.router'));
 });
 
 test('identity controllers expose the handlers registered by their routers', () => {
@@ -36,8 +36,8 @@ test('identity endpoints validate IDs and profiles before calling services', asy
   const app = express();
   app.use(express.json());
   app.use(require('cookie-parser')());
-  app.use(require('../src/routers/user.router').default);
-  app.use(require('../src/routers/teacher.router').default);
+  app.use(require('../src/routers/user.router'));
+  app.use(require('../src/routers/teacher.router'));
   app.use(sendError);
   const server = app.listen(0);
   const token = jwt.sign({ id: 7, role: 'student' }, process.env.ACCESS_TOKEN_SECRET);

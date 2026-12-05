@@ -64,9 +64,9 @@ test('upload error middleware does not expose provider failures', () => {
 });
 
 test('upload controller responds with HTTP 400 when no file was supplied', async () => {
-  const { UploadController } = require('../src/controllers/UploadController');
+  const uploadController = require('../src/controllers/upload.controller');
   const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await UploadController.uploadAvatar({}, res);
+  await uploadController.uploadAvatar({}, res);
   assert.equal(res.code, 400);
   assert.equal(res.body.status, 400);
 });

@@ -11,6 +11,7 @@ function learningBody(method, path) {
   if (method === 'PUT' && path.startsWith('/api/classes/')) return { className: 'Lớp A' };
   if (method === 'POST' && path === '/api/syllabi') return { courseId: 1, title: 'Giáo trình' };
   if (method === 'PUT' && path.startsWith('/api/syllabi/')) return { title: 'Giáo trình' };
+  if (method === 'POST' && path === '/api/registrations') return { courseId: 1, contactName: 'Nguyen Van A', contactEmail: 'a@example.test', contactPhone: '0900000000' };
   return null;
 }
 const previousEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -33,7 +34,6 @@ Module._load = function(request, parent, ...rest) {
     }, { get: (target, key) => (typeof key === 'symbol' || key in target || key === 'then' ? Reflect.get(target, key) : handler(key)) });
     return new Proxy({}, { get: (_, name) => handler(name) });
   }
-  if (request.endsWith('/models/DataSource')) return { AppDataSource: { initialize: async () => {} } };
   if (request.endsWith('/upload.middleware')) return new Proxy({}, { get: () => ({ single: () => (req, res, next) => next() }) });
   return originalLoad.call(this, request, parent, ...rest);
 };
@@ -59,7 +59,7 @@ test('mounted routers preserve endpoints and authentication boundaries', async (
     const cases = [
       ['POST', '/api/auth/register', 204], ['GET', '/api/classes', 204],
       ['GET', '/api/schedules', 401], ['GET', '/api/class-enrollments/myclasses', 401],
-      ['GET', '/api/announcements', 204], ['GET', '/api/posts/published', 204],
+      ['GET', '/api/announcements', 401], ['GET', '/api/posts/published', 204],
       ['GET', '/api/users', 401], ['GET', '/api/teachers', 204],
       ['GET', '/api/courses/lecturer', 401], ['GET', '/api/syllabi', 204],
       ['GET', '/api/registrations', 401], ['POST', '/api/payments/payos-webhook', 204],
@@ -137,8 +137,8 @@ test('application mounts routers in the original prefix and order', () => {
   // schedule, classenrollment, course and syllabus routers at the same position under /api.
   const names = ['auth', 'learning', 'announcement', 'post', 'user', 'teacher', 'registration', 'payment', 'upload'];
   const routers = names.map(name => (name === 'learning'
-    ? require('../src/routers/staging/learning')
-    : require(`../src/routers/${name}.router.js`).default));
+    ? require('../src/routers/learning.router')
+    : require(`../src/routers/${name}.router.js`)));
   const mounts = app.router.stack.filter(layer => routers.includes(layer.handle));
   assert.deepEqual(mounts.map(layer => routers.indexOf(layer.handle)), routers.map(router => routers.indexOf(router)));
   assert.deepEqual(mounts.map(layer => [layer.match('/api'), layer.match('/api/auth')]), names.map(name => name === 'auth' ? [false, true] : [true, true]));
@@ -217,7 +217,8 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     "courseId"
   ],
   "post.router.js": [
-    "id"
+    "id",
+    "slugOrId"
   ],
   "registration.router.js": [
     "id"
@@ -231,13 +232,13 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
   ]
 };
   const routerDir = path.join(__dirname, '../src/routers');
-  assert.deepEqual(fs.readdirSync(routerDir).filter(file => file.endsWith('.router.js')).sort(), Object.keys(expected).sort());
+  assert.deepEqual(fs.readdirSync(routerDir).filter(file => file.endsWith('.router.js') && file !== 'learning.router.js').sort(), Object.keys(expected).sort());
   for (const [file, routes] of Object.entries(expected)) {
-    const router = require(path.join(routerDir, file)).default;
+    const router = require(path.join(routerDir, file));
     const actual = router.stack.filter(layer => layer.route).flatMap(layer => Object.keys(layer.route.methods).map(method => `${method.toUpperCase()} ${layer.route.path}`));
     assert.deepEqual(actual, routes, file);
     assert.deepEqual(Object.keys(router.params).sort(), parameters[file].sort(), `${file} params`);
-    for (const name of parameters[file]) assert.ok(['validatePositiveIntegerParam', 'validateId'].includes(router.params[name][0].name), `${file} ${name}`);
+    for (const name of parameters[file]) assert.ok(['validatePositiveIntegerParam', 'validateId', 'validateCourseIdParam', 'validatePostIdentifier'].includes(router.params[name][0].name), `${file} ${name}`);
   }
 });
 
@@ -251,12 +252,12 @@ test('all registered routes enforce their declared authentication and roles', as
   [
     "GET",
     "/api/announcements",
-    "public"
+    "auth"
   ],
   [
     "GET",
     "/api/announcements/1",
-    "public"
+    "auth"
   ],
   [
     "POST",
@@ -759,11 +760,11 @@ test('each registered numeric parameter rejects noncanonical IDs', async () => {
 test('auth controller contract sets cookies and returns a public user', async () => {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {
-    if (request === '../services/AuthService') return { AuthService: { loginUser: async () => ({ user: { id: 7, fullName: 'A', email: 'a@example.test', role: 'student', avatarUrl: null }, accessToken: 'access', refreshToken: 'refresh' }) } };
+    if (request === '../services/auth.service') return { AuthService: { loginUser: async () => ({ user: { id: 7, fullName: 'A', email: 'a@example.test', role: 'student', avatarUrl: null }, accessToken: 'access', refreshToken: 'refresh' }) } };
     return original.call(this, request, parent, ...rest);
   };
   let controller;
-  try { controller = require('../src/controllers/AuthControllers').AuthController; } finally { Module._load = original; }
+  try { controller = require('../src/controllers/auth.controller'); } finally { Module._load = original; }
   const cookies = [];
   const res = { cookie: (...args) => cookies.push(args), status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
   await controller.login({ body: { email: 'a@example.test', password: 'test' } }, res);
@@ -771,23 +772,6 @@ test('auth controller contract sets cookies and returns a public user', async ()
   assert.deepEqual(res.body.user, { id: 7, fullName: 'A', email: 'a@example.test', role: 'student', avatarUrl: null });
   assert.deepEqual(cookies.map(([name, value]) => [name, value]), [['access_token', 'access'], ['refreshToken', 'refresh']]);
   assert.deepEqual(cookies.map(([, , options]) => [options.httpOnly, options.maxAge]), [[true, 900000], [true, 604800000]]);
-});
-
-test('payment controller contract returns the payment fields and webhook acknowledgement', async () => {
-  const original = Module._load;
-  Module._load = function(request, parent, ...rest) {
-    if (request === '../services/PaymentService') return { PaymentService: { createCoursePaymentLink: async () => ({ id: 3, orderCode: '123', amount: 100, status: 'pending', checkoutUrl: 'checkout', qrCodeUrl: 'qr', paymentLinkExpiresAt: null }), handlePayOSWebhook: async () => {} } };
-    return original.call(this, request, parent, ...rest);
-  };
-  let controller;
-  try { controller = require('../src/controllers/PaymentController').PaymentController; } finally { Module._load = original; }
-  const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await controller.createCoursePaymentLink({ user: { id: 7 }, params: { courseId: '2' } }, res);
-  assert.equal(res.code, 201);
-  assert.deepEqual(res.body.data, { id: 3, orderCode: '123', amount: 100, status: 'pending', checkoutUrl: 'checkout', qrCode: 'qr', paymentLinkExpiresAt: null });
-  await controller.handlePayOSWebhook({ body: {} }, res);
-  assert.equal(res.code, 200);
-  assert.deepEqual(res.body, { error: 0, message: 'ok', data: null });
 });
 
 test('teacher controller propagates a not-found error', async () => {
@@ -802,19 +786,6 @@ test('teacher controller propagates a not-found error', async () => {
   await assert.rejects(controller.getOne({ validated: { id: 1 } }, res), error => error.status === 404);
 });
 
-test('syllabus course IDs convert numeric strings but preserve other strings', () => {
-  const original = Module._load;
-  Module._load = function(request, parent, ...rest) {
-    if (request === '../services/CourseSyllabusService') return { CourseSyllabusService: {} };
-    return original.call(this, request, parent, ...rest);
-  };
-  let controller;
-  try { controller = require('../src/controllers/CourseSyllabusController').CourseSyllabusController; } finally { Module._load = original; }
-  assert.equal(controller.parseCourseId('42'), 42);
-  assert.equal(controller.parseCourseId('group-42'), 'group-42');
-  assert.equal(controller.parseCourseId(' '), ' ');
-});
-
 test('password change returns matching HTTP status for success and validation errors', async () => {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {
@@ -824,53 +795,9 @@ test('password change returns matching HTTP status for success and validation er
   let controller;
   try { controller = require('../src/controllers/user.controller'); } finally { Module._load = original; }
   const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await controller.changePassword({ user: { id: 7 }, validated: { body: { currentPassword: 'old', newPassword: 'new' } } }, res);
+  await controller.changePassword({ user: { id: 7, role: 'student' }, validated: { body: { currentPassword: 'old', newPassword: 'new' } } }, res);
   assert.equal(res.code, 200);
   assert.deepEqual(res.body, { status: 200, message: 'changed', data: null });
   const { validatePassword } = require('../src/middlewares/identity-validation.middleware');
   assert.throws(() => validatePassword({}), error => error.status === 400);
-});
-
-test('draft update passes the input and returns the saved course envelope', async () => {
-  const original = Module._load;
-  let received;
-  Module._load = function(request, parent, ...rest) {
-    if (request === '../services/CourseService') return { CourseService: {} };
-    if (request === '../services/CourseServiceGV') return { CourseServiceGV: {
-      getOrCreateTeacherProfile: async () => ({ id: 4 }),
-      updateDraft: async (...args) => { received = args; return { id: 2, courseGroupId: 'group', title: 'Updated', courseData: [{ title: 'Unit', items: [] }], blocks: {} }; },
-    } };
-    return original.call(this, request, parent, ...rest);
-  };
-  let controller;
-  try { controller = require('../src/controllers/CourseController').CourseController; } finally { Module._load = original; }
-  const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  const input = { title: 'Updated', courseData: [{ title: 'Unit', items: [] }], blocks: {} };
-  await controller.updateDraft({ user: { id: 7, fullName: 'A', role: 'teacher' }, params: { courseGroupId: 'group' }, body: input }, res);
-  assert.deepEqual(received, ['group', 4, input]);
-  assert.equal(res.code, 200);
-  assert.equal(res.body.status, 200);
-  assert.deepEqual(res.body.data, { id: 2, courseGroupId: 'group', ...input });
-});
-
-test('draft service saves the supported fields and ignores frontend-only fields', async () => {
-  const original = Module._load;
-  const repository = { save: async value => value };
-  Module._load = function(request, parent, ...rest) {
-    if (request === '../models/DataSource') return { AppDataSource: { getRepository: () => repository } };
-    return original.call(this, request, parent, ...rest);
-  };
-  let service;
-  try { service = require('../src/services/CourseServiceGV').CourseServiceGV; } finally { Module._load = original; }
-  const oldGetDraft = service.getDraft;
-  service.getDraft = async () => ({ id: 2, title: 'Before', price: 10, discountPrice: 4, status: 'DRAFT', courseData: [], blocks: {} });
-  try {
-    const saved = await service.updateDraft('group', 4, { title: 'After', price: 25, discountPrice: 1, status: 'PUBLISHED', courseData: [{ title: 'Unit' }], blocks: { one: [] } });
-    assert.equal(saved.title, 'After');
-    assert.equal(saved.price, 25);
-    assert.equal(saved.discountPrice, 4);
-    assert.equal(saved.status, 'DRAFT');
-    assert.deepEqual(saved.courseData, [{ title: 'Unit' }]);
-    assert.deepEqual(saved.blocks, { one: [] });
-  } finally { service.getDraft = oldGetDraft; }
 });

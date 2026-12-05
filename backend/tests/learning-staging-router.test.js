@@ -20,7 +20,7 @@ test('staged learning router validates input and passes authorization to control
   const app = express();
   app.use(express.json());
   app.use(require('cookie-parser')());
-  app.use(require('../src/routers/staging/learning'));
+  app.use(require('../src/routers/learning.router'));
   app.use(sendError);
   const server = app.listen(0);
   try {
