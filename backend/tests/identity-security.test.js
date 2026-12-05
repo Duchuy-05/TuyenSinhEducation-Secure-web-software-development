@@ -6,7 +6,7 @@ const { AuthController } = require('../src/controllers/AuthControllers');
 const { UserService } = require('../src/services/user.service');
 const { TeacherService } = require('../src/services/teacher.service');
 const { AuthService } = require('../src/services/AuthService');
-const { successHandler } = require('../src/utils/responseHandler');
+const { successHandler } = require('../src/utils/response-handler');
 function response() { return { code: 200, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; }, cookie() {}, clearCookie() {} }; }
 const secretUser = { id: 1, fullName: 'A', email: 'a@example.test', role: 'student', passwordHash: 'hash-secret', otp: 'otp-secret', otpExpiresAt: new Date(), googleId: 'google-secret' };
 const teacher = { id: 2, fullName: 'T', user: secretUser, courses: [] };
@@ -126,11 +126,11 @@ test('cookie-authenticated mutations reject missing or forged origins', () => {
     let allowed = false; requireCookieOrigin({ method: 'PUT', cookies: { access_token: 'token' }, headers: { origin: 'https://example.test' } }, response(), () => { allowed = true; }); assert.equal(allowed, true);
   } finally { if (previous === undefined) delete process.env.FRONTEND_URL; else process.env.FRONTEND_URL = previous; }
 });
-test('staged startup connects both databases and cleans up SQL if Mongo fails', async () => {
-  const { connectDatabases } = require('../src/server'); let sqlConnected = false, sqlClosed = false;
-  const sql = { initialize: async () => { sqlConnected = true; }, destroy: async () => { sqlClosed = true; }, get isInitialized() { return sqlConnected; } };
-  await assert.rejects(connectDatabases({ sql, mongo: async () => { throw new Error('mongo unavailable'); }, uri: 'mongodb://example.invalid/test' }), /mongo unavailable/);
-  assert.equal(sqlConnected, true); assert.equal(sqlClosed, true);
+test('startup connects only MongoDB and surfaces Mongo failures', async () => {
+  const { connectDatabases } = require('../src/server'); let received = null;
+  await connectDatabases({ mongo: async (uri) => { received = uri; }, uri: 'mongodb://example.invalid/test' });
+  assert.equal(received, 'mongodb://example.invalid/test');
+  await assert.rejects(connectDatabases({ mongo: async () => { throw new Error('mongo unavailable'); }, uri: 'mongodb://example.invalid/test' }), /mongo unavailable/);
 });
 test('server configuration requires Mongo URI before integration imports', () => {
   const { validateEnv, REQUIRED_ENV_KEYS } = require('../src/config/env');

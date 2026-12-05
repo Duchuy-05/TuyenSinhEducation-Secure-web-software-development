@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CourseSyllabusController = void 0;
 const CourseSyllabusService_1 = require("../services/CourseSyllabusService");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 class CourseSyllabusController {
     // Helper parse courseId (Hỗ trợ cả ID dạng số và UUID string)
     static parseCourseId(rawId) {

@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RegistrationController = void 0;
 const RegistrationService_1 = require("../services/RegistrationService");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 const inputValidation_1 = require("../security/inputValidation");
 const REGISTRATION_WRITE_FIELDS = ['courseId', 'contactName', 'contactEmail', 'contactPhone', 'note'];
 class RegistrationController {

@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AnnouncementController = void 0;
 const AnnouncementService_1 = require("../services/AnnouncementService");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 const CourseServiceGV_1 = require("../services/CourseServiceGV");
 class AnnouncementController {
     static async getByClassId(request, response) {

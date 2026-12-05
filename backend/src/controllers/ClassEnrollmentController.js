@@ -3,7 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ClassEnrollmentController = void 0;
 const ClassEnrollmentService_1 = require("../services/ClassEnrollmentService");
 const CourseServiceGV_1 = require("../services/CourseServiceGV");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 class ClassEnrollmentController {
     static async getByClassId(request, response) {
         const classId = Number(request.query.classId);

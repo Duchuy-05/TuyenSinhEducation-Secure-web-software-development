@@ -1,6 +1,9 @@
 const Course = require('../models/course.model');
 const Teacher = require('../models/teacher.model');
 const Syllabus = require('../models/course-syllabus.model');
+const LearningClass = require('../models/class.model');
+const Registration = require('../models/registration.model');
+const Payment = require('../models/payment.model');
 const mongoose = require('mongoose');
 const sanitizeHtml = require('sanitize-html');
 const { randomUUID } = require('node:crypto');
@@ -43,6 +46,19 @@ async function update(id, data, actor) {
   await requireCourseAccess(course, actor);
   Object.assign(course, pickFields(data));
   return course.save();
+}
+
+// Xóa khóa học theo quy tắc của bản SQL: lớp học đang chặn xóa; syllabus và thanh toán bị xóa theo;
+// đăng ký giữ lại nhưng bỏ liên kết courseId.
+async function remove(id, actor) {
+  if (!actor || actor.role !== 'admin') throw new AppError(403, 'Không có quyền xóa khóa học');
+  const course = await Course.findOne({ id });
+  if (!course) throw new AppError(404, 'Không tìm thấy khóa học');
+  if (await LearningClass.exists({ courseId: id })) throw new AppError(409, 'Không thể xóa khóa học đang có lớp học');
+  await Syllabus.deleteMany({ courseId: id });
+  await Payment.deleteMany({ courseId: id });
+  await Registration.updateMany({ courseId: id }, { $unset: { courseId: '' } });
+  await Course.deleteOne({ id });
 }
 
 async function teacherForDraft(actor) {
@@ -197,4 +213,4 @@ async function findMine(actor) {
   return courses.map(serializeCourse);
 }
 
-module.exports = { create, update, createDraft, getDraft, updateDraft, publishDraft, unpublish, findPublished, findPublishedPage, findPublishedById, findPublishedByGroup, findMine, requireCourseAccess };
+module.exports = { create, update, remove, createDraft, getDraft, updateDraft, publishDraft, unpublish, findPublished, findPublishedPage, findPublishedById, findPublishedByGroup, findMine, requireCourseAccess };

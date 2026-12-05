@@ -14,25 +14,6 @@ services:
       timeout: 5s
       retries: 30
 
-  mysql:
-    image: mysql:8.4
-    container_name: tuyensinh-mysql
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_root_password}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-tuyensinh}
-      MYSQL_USER: ${MYSQL_USER:-tuyensinh_app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_app_password}
-    ports:
-      - "3307:3306"
-    volumes:
-      - mysql_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
   backend:
     build:
       context: ./backend
@@ -40,15 +21,12 @@ services:
     container_name: tuyensinh-backend
     restart: unless-stopped
     depends_on:
-      mysql:
-        condition: service_healthy
       mongo:
         condition: service_healthy
     environment:
       NODE_ENV: development
       PORT: 3000
       FRONTEND_URL: http://localhost:5173
-      MYSQL_URL: mysql://${MYSQL_USER:-tuyensinh_app}:${MYSQL_PASSWORD:-change_app_password}@mysql:3306/${MYSQL_DATABASE:-tuyensinh}
       MONGODB_URI: mongodb://mongo:27017/tuyensinh_education?replicaSet=rs0
       ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-replace_with_long_random_access_secret}
       REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:-replace_with_long_random_refresh_secret}

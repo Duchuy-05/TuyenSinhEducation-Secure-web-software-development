@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ScheduleController = void 0;
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 const ScheduleService_1 = require("../services/ScheduleService");
 const CourseServiceGV_1 = require("../services/CourseServiceGV");
 class ScheduleController {

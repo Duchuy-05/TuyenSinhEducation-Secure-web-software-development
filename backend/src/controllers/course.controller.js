@@ -27,6 +27,11 @@ async function update(req, res) {
   const result = await service.update(req.validated.id, req.validated.body, getActor(req));
   return res.status(200).json(successHandler(200, 'Cập nhật khóa học thành công', serializeCourse(result)));
 }
+async function remove(req, res) {
+  await service.remove(req.validated.id, getActor(req));
+  return res.status(200).json(successHandler(200, 'Xóa khóa học thành công', null));
+}
+
 async function createDraft(req, res) {
   const result = await service.createDraft(req.validated.body.title, getActor(req));
   return res.status(201).json(successHandler(201, 'Tạo bản nháp thành công', serializeCourse(result)));
@@ -47,4 +52,4 @@ async function unpublish(req, res) {
   const result = await service.unpublish(req.validated.courseGroupId, getActor(req));
   return res.status(200).json(successHandler(200, 'Gỡ khóa học thành công', result));
 }
-module.exports = { getAll, getMine, getPaginated, getOne, create, update, createDraft, getDraft, updateDraft, publish, unpublish };
+module.exports = { getAll, getMine, getPaginated, getOne, create, update, remove, createDraft, getDraft, updateDraft, publish, unpublish };

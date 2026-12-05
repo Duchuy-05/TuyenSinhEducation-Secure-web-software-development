@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PostController = void 0;
 const PostService_1 = require("../services/PostService");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 // Whitelist các field client được phép gửi lên khi tạo/sửa bài viết
 const ALLOWED_FIELDS = ['title', 'slug', 'shortDesc', 'content', 'status', 'authorName'];
 function pickAllowedFields(body) {

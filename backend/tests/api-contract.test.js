@@ -5,6 +5,14 @@ const Module = require('node:module');
 const jwt = require('jsonwebtoken');
 
 const envKeys = ['ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET', 'PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY'];
+// Learning writes validate their body before the controller runs; returns a valid payload or null.
+function learningBody(method, path) {
+  if (method === 'POST' && path === '/api/classes') return { courseId: 1, className: 'Lớp A', startDate: '2027-01-01' };
+  if (method === 'PUT' && path.startsWith('/api/classes/')) return { className: 'Lớp A' };
+  if (method === 'POST' && path === '/api/syllabi') return { courseId: 1, title: 'Giáo trình' };
+  if (method === 'PUT' && path.startsWith('/api/syllabi/')) return { title: 'Giáo trình' };
+  return null;
+}
 const previousEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const dotenv = require('dotenv');
 const previousConfig = dotenv.config;
@@ -18,10 +26,12 @@ Module._load = function(request, parent, ...rest) {
     return new Proxy({}, { get: () => (req, res) => res.status(204).end() });
   }
   if (request.includes('/controllers/')) {
-    return new Proxy({}, { get: () => new Proxy({}, { get: (_, name) => (req, res) => {
+    // Each export is a callable handler (so routers can register it) that also supports nested access.
+    const handler = name => new Proxy(function stubHandler(req, res) {
       if (name === 'login') throw new Error('private-contract-error');
       res.status(204).end();
-    } }) });
+    }, { get: (target, key) => (typeof key === 'symbol' || key in target || key === 'then' ? Reflect.get(target, key) : handler(key)) });
+    return new Proxy({}, { get: (_, name) => handler(name) });
   }
   if (request.endsWith('/models/DataSource')) return { AppDataSource: { initialize: async () => {} } };
   if (request.endsWith('/upload.middleware')) return new Proxy({}, { get: () => ({ single: () => (req, res, next) => next() }) });
@@ -70,7 +80,16 @@ test('mounted routers preserve endpoints and authentication boundaries', async (
       ['POST', '/api/syllabi', adminCookie, 204], ['GET', '/api/classes/1', {}, 204],
       ['GET', '/api/classes/0', {}, 400], ['GET', '/api/classes/01', {}, 400],
       ['GET', '/api/classes/abc', {}, 400], ['POST', '/api/payments/courses/0/create-link', studentCookie, 400],
-    ]) assert.equal((await fetch(base + path, { method, headers })).status, status, `${method} ${path}`);
+    ]) {
+      // Learning create routes validate their body before the controller runs, so authorized requests need a valid payload.
+      const init = { method, headers };
+      const bodies = { '/api/classes': { courseId: 1, className: 'Lớp A', startDate: '2027-01-01' }, '/api/syllabi': { courseId: 1, title: 'Giáo trình' } };
+      if (method === 'POST' && Object.hasOwn(bodies, path)) {
+        init.headers = { ...headers, 'content-type': 'application/json' };
+        init.body = JSON.stringify(bodies[path]);
+      }
+      assert.equal((await fetch(base + path, init)).status, status, `${method} ${path}`);
+    }
     const missing = await fetch(base + '/api/no-such-route');
     assert.equal(missing.status, 404);
     assert.deepEqual(await missing.json(), { status: 404, message: 'Không tìm thấy đường dẫn yêu cầu' });
@@ -114,8 +133,12 @@ test('startup fails for each missing required environment key', () => {
 });
 
 test('application mounts routers in the original prefix and order', () => {
-  const names = ['auth', 'class', 'schedule', 'classenrollment', 'announcement', 'post', 'user', 'teacher', 'course', 'syllabus', 'registration', 'payment', 'upload'];
-  const routers = names.map(name => require(`../src/routers/${name}.router.js`).default);
+  // The learning router (classes, enrollments, schedules, courses, syllabi) replaces the former SQL class,
+  // schedule, classenrollment, course and syllabus routers at the same position under /api.
+  const names = ['auth', 'learning', 'announcement', 'post', 'user', 'teacher', 'registration', 'payment', 'upload'];
+  const routers = names.map(name => (name === 'learning'
+    ? require('../src/routers/staging/learning')
+    : require(`../src/routers/${name}.router.js`).default));
   const mounts = app.router.stack.filter(layer => routers.includes(layer.handle));
   assert.deepEqual(mounts.map(layer => routers.indexOf(layer.handle)), routers.map(router => routers.indexOf(router)));
   assert.deepEqual(mounts.map(layer => [layer.match('/api'), layer.match('/api/auth')]), names.map(name => name === 'auth' ? [false, true] : [true, true]));
@@ -143,34 +166,6 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     "POST /google",
     "POST /logout"
   ],
-  "class.router.js": [
-    "GET /classes",
-    "GET /classes/:id",
-    "POST /classes",
-    "PUT /classes/:id"
-  ],
-  "classenrollment.router.js": [
-    "GET /class-enrollments/myclasses",
-    "GET /class-enrollments",
-    "POST /class-enrollments",
-    "POST /class-enrollments/bulk",
-    "PUT /class-enrollments/:id",
-    "DELETE /class-enrollments/:id"
-  ],
-  "course.router.js": [
-    "GET /courses/lecturer",
-    "POST /courses/draft",
-    "GET /courses/draft/:courseGroupId",
-    "PUT /courses/draft/:courseGroupId",
-    "POST /courses/:courseGroupId/publish",
-    "PATCH /courses/draft/:courseGroupId/unpublish",
-    "GET /courses",
-    "GET /courses/pagination",
-    "GET /courses/:id",
-    "POST /courses",
-    "PUT /courses/:id",
-    "DELETE /courses/:id"
-  ],
   "payment.router.js": [
     "POST /payments/payos-webhook",
     "POST /payments/courses/:courseId/create-link",
@@ -191,25 +186,6 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     "POST /registrations",
     "PUT /registrations/:id",
     "DELETE /registrations/:id"
-  ],
-  "schedule.router.js": [
-    "GET /schedules/my-upcoming",
-    "GET /schedules",
-    "GET /schedules/:id",
-    "POST /schedules",
-    "POST /schedules/bulk",
-    "PUT /schedules/:id",
-    "DELETE /schedules/:id"
-  ],
-  "syllabus.router.js": [
-    "GET /syllabi",
-    "GET /syllabi/:id",
-    "GET /courses/:courseId/syllabi",
-    "POST /syllabi",
-    "PUT /syllabi/:id",
-    "POST /courses/:courseId/syllabi/bulk",
-    "PUT /courses/:courseId/syllabus",
-    "DELETE /syllabi/:id"
   ],
   "teacher.router.js": [
     "GET /teachers",
@@ -237,15 +213,6 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     "id"
   ],
   "auth.router.js": [],
-  "class.router.js": [
-    "id"
-  ],
-  "classenrollment.router.js": [
-    "id"
-  ],
-  "course.router.js": [
-    "id"
-  ],
   "payment.router.js": [
     "courseId"
   ],
@@ -253,12 +220,6 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     "id"
   ],
   "registration.router.js": [
-    "id"
-  ],
-  "schedule.router.js": [
-    "id"
-  ],
-  "syllabus.router.js": [
     "id"
   ],
   "teacher.router.js": [
@@ -684,17 +645,31 @@ test('all registered routes enforce their declared authentication and roles', as
   try {
     for (const [method, path, boundary] of cases) {
       const identityWrite = ['POST', 'PUT'].includes(method) && (path.startsWith('/api/teachers') || path.startsWith('/api/users/'));
-      const call = cookie => fetch(base + path, {
+      // Learning create routes validate their body before the controller, so they need a valid payload.
+      const learningPayload = learningBody(method, path);
+      const jsonWrite = identityWrite || learningPayload !== null;
+      const payload = learningPayload ?? { fullName: 'Teacher', email: 't@example.test', currentPassword: 'old', newPassword: 'newpass' };
+      // Class-scoped reads require a classId query (validated before the controller).
+      const classScoped = method === 'GET' && ['/api/class-enrollments', '/api/schedules'].includes(path);
+      const call = cookie => fetch(base + path + (classScoped ? '?classId=1' : ''), {
         method,
-        headers: { origin: 'http://localhost:5173', ...(cookie ? { cookie } : {}), ...(identityWrite ? { 'content-type': 'application/json' } : {}) },
-        ...(identityWrite ? { body: JSON.stringify({ fullName: 'Teacher', email: 't@example.test', currentPassword: 'old', newPassword: 'newpass' }) } : {}),
+        headers: { origin: 'http://localhost:5173', ...(cookie ? { cookie } : {}), ...(jsonWrite ? { 'content-type': 'application/json' } : {}) },
+        ...(jsonWrite ? { body: JSON.stringify(payload) } : {}),
       });
       const expectedPublic = path === '/api/auth/login' ? 500 : 204;
       assert.equal((await call()).status, boundary === 'public' ? expectedPublic : 401, `${method} ${path} anonymous`);
       if (boundary !== 'public') {
-        assert.equal((await call(cookies.student)).status, boundary === 'admin' || boundary === 'staff' ? 403 : 204, `${method} ${path} student`);
-        assert.equal((await call(cookies.teacher)).status, boundary === 'admin' ? 403 : 204, `${method} ${path} teacher`);
-        assert.equal((await call(cookies.admin)).status, 204, `${method} ${path} admin`);
+        // Denied callers must get 403. Allowed callers must pass authentication and role checks (not 401/403);
+        // their request may then stop at body validation (400), which runs after authorization.
+        const expectDenied = (res, label) => assert.equal(res.status, 403, label);
+        const expectAllowed = (res, label) => assert.ok(res.status !== 401 && res.status !== 403, `${label} got ${res.status}`);
+        const studentRes = await call(cookies.student);
+        if (boundary === 'admin' || boundary === 'staff') expectDenied(studentRes, `${method} ${path} student`);
+        else expectAllowed(studentRes, `${method} ${path} student`);
+        const teacherRes = await call(cookies.teacher);
+        if (boundary === 'admin') expectDenied(teacherRes, `${method} ${path} teacher`);
+        else expectAllowed(teacherRes, `${method} ${path} teacher`);
+        expectAllowed(await call(cookies.admin), `${method} ${path} admin`);
       }
     }
   } finally {

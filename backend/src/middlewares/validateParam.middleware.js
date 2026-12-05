@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.validatePositiveIntegerParam = validatePositiveIntegerParam;
 const inputValidation_1 = require("../security/inputValidation");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 function validatePositiveIntegerParam(_request, response, next, value, name) {
     try {
         (0, inputValidation_1.parsePositiveInteger)(value, name);

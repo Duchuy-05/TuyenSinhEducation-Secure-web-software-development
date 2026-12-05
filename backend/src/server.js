@@ -1,9 +1,7 @@
 ﻿const { loadEnv, validateEnv } = require('./config/env');
 
-async function connectDatabases({ sql, mongo, uri }) {
-  await sql.initialize();
-  try { await mongo(uri); }
-  catch (error) { if (sql.isInitialized) await sql.destroy(); throw error; }
+async function connectDatabases({ mongo, uri }) {
+  await mongo(uri);
 }
 
 async function startServer({ app, port, connectDatabase, disconnectDatabase }) {
@@ -31,16 +29,12 @@ async function main() {
   loadEnv();
   validateEnv(process.env);
   const { app } = require('./app');
-  const { AppDataSource } = require('./models/DataSource');
   const { connectMongo } = require('./config/mongodb');
   const mongoose = require('mongoose');
   const instance = await startServer({
     app, port: process.env.PORT || 3000,
-    connectDatabase: () => connectDatabases({ sql: AppDataSource, mongo: connectMongo, uri: process.env.MONGODB_URI }),
-    disconnectDatabase: async () => {
-      try { await mongoose.disconnect(); }
-      finally { if (AppDataSource.isInitialized) await AppDataSource.destroy(); }
-    },
+    connectDatabase: () => connectDatabases({ mongo: connectMongo, uri: process.env.MONGODB_URI }),
+    disconnectDatabase: () => mongoose.disconnect(),
   });
   console.log(`Server is running on port ${instance.server.address().port}`);
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {

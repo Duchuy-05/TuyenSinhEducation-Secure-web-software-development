@@ -78,18 +78,31 @@ function loadRouter(name) {
   try { return require(routerPath(name)).default; } finally { Module._load = original; }
 }
 
+// The course, class, enrollment, schedule and syllabus routes are now served by one staging/learning router,
+// in the same per-domain order as the captured routes above.
+const learningRouterPath = path.join(__dirname, '../src/routers/staging/learning.js');
+const learningRoutes = [...routes.course, ...routes.class, ...routes.classenrollment, ...routes.schedule, ...routes.syllabus];
+function loadLearningRouter() {
+  const original = Module._load;
+  Module._load = function(request, parent, ...rest) {
+    if (request.endsWith('/upload.middleware')) return { uploadCourseImage: { single: () => (req, res, next) => next() }, };
+    return original.call(this, request, parent, ...rest);
+  };
+  try { return require(learningRouterPath); } finally { Module._load = original; }
+}
+
 test('learning routers retain TypeScript route methods, paths, and order', () => {
-  for (const [name, expected] of Object.entries(routes)) {
-    assert.ok(fs.existsSync(routerPath(name)), name + ' JavaScript router must exist');
-    const actual = loadRouter(name).stack.filter(layer => layer.route).map(({route}) => Object.keys(route.methods)[0].toUpperCase() + ' ' + route.path);
-    assert.deepEqual(actual, expected);
-  }
+  assert.ok(fs.existsSync(learningRouterPath), 'staging learning router must exist');
+  const actual = loadLearningRouter().stack.filter(layer => layer.route).map(({route}) => Object.keys(route.methods)[0].toUpperCase() + ' ' + route.path);
+  assert.deepEqual(actual, learningRoutes);
+  const announcement = loadRouter('announcement').stack.filter(layer => layer.route).map(({route}) => Object.keys(route.methods)[0].toUpperCase() + ' ' + route.path);
+  assert.deepEqual(announcement, routes.announcement);
 });
 
 test('class creation rejects missing credentials and student role', async () => {
   const app = express();
   app.use((req, res, next) => { req.cookies = {}; if (req.headers.authorization) req.cookies.access_token = req.headers.authorization; next(); });
-  app.use(loadRouter('class'));
+  app.use(loadLearningRouter());
   const previousSecret = process.env.ACCESS_TOKEN_SECRET;
   const server = app.listen(0);
   try {

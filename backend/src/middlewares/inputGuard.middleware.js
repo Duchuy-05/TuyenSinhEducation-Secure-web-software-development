@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.inputGuard = inputGuard;
 const inputValidation_1 = require("../security/inputValidation");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 function inputGuard(request, response, next) {
     try {
         (0, inputValidation_1.assertSafeInput)(request.body, 'body');

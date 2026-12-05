@@ -59,7 +59,7 @@ router.get('/courses/pagination', pagination, course.getPaginated);
 router.get('/courses/:id', course.getOne);
 router.post('/courses', verifyToken, isAdmin, uploadCourseImage.single('image'), handleUploadError, body(validators.validateCourseCreate), course.create);
 router.put('/courses/:id', verifyToken, isAdmin, uploadCourseImage.single('image'), handleUploadError, body(validators.validateCourseUpdate), course.update);
-router.delete('/courses/:id', verifyToken, isAdmin, (req, res, next) => next(new AppError(409, 'Chưa thể xóa khóa học trong khi dữ liệu liên quan đang được chuyển đổi')));
+router.delete('/courses/:id', verifyToken, isAdmin, course.remove);
 
 router.get('/classes', classes.getAll);
 router.get('/classes/:id', classes.getOne);

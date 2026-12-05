@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PaymentController = void 0;
 const PaymentService_1 = require("../services/PaymentService");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 class PaymentController {
     static async createCoursePaymentLink(request, response) {
         const userId = Number(request.user?.id);

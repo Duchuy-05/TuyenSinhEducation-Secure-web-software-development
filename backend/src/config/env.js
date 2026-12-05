@@ -3,7 +3,6 @@ const dotenv = require('dotenv');
 
 const DEFAULT_ENV_PATH = path.resolve(__dirname, '../../.env');
 
-// MYSQL_URL chỉ cần trong giai đoạn chuyển đổi, xóa khỏi danh sách khi hết code TypeORM/MySQL.
 const REQUIRED_ENV_KEYS = [
   'ACCESS_TOKEN_SECRET',
   'REFRESH_TOKEN_SECRET',
@@ -13,7 +12,6 @@ const REQUIRED_ENV_KEYS = [
   'CLOUDINARY_CLOUD_NAME',
   'CLOUDINARY_API_KEY',
   'CLOUDINARY_API_SECRET',
-  'MYSQL_URL',
   'MONGODB_URI',
 ];
 

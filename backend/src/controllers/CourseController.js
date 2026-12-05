@@ -3,7 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.CourseController = void 0;
 const CourseService_1 = require("../services/CourseService");
 const CourseServiceGV_1 = require("../services/CourseServiceGV");
-const responseHandler_1 = require("../utils/responseHandler");
+const responseHandler_1 = require("../utils/response-handler");
 const inputValidation_1 = require("../security/inputValidation");
 const COURSE_WRITE_FIELDS = ['teacherId', 'category', 'title', 'shortDesc', 'target', 'imageUrl', 'duration', 'sessionCount', 'frequency', 'lessonDuration', 'classSize', 'format', 'price', 'discountPrice', 'status', 'courseData', 'blocks'];
 class CourseController {

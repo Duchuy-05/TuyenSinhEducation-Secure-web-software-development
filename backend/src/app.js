@@ -7,7 +7,7 @@ const cookieParser = require("cookie-parser");
 const { randomUUID } = require("node:crypto");
 const { sendError } = require("./middlewares/error.middleware");
 
-const { errorHandler } = require("./utils/responseHandler");
+const { errorHandler } = require("./utils/response-handler");
 const { requireCookieOrigin } = require('./middlewares/checkOrigin.middleware');
 const { inputGuard } = require("./middlewares/inputGuard.middleware");
 
@@ -15,13 +15,9 @@ const { inputGuard } = require("./middlewares/inputGuard.middleware");
 const authRouter = require("./routers/auth.router").default;
 const userRouter = require("./routers/user.router").default;
 const teacherRouter = require("./routers/teacher.router").default;
-const courseRouter = require("./routers/course.router").default;
-const syllabusRouter = require("./routers/syllabus.router").default;
 const registrationRouter = require("./routers/registration.router").default;
 const postRouter = require("./routers/post.router").default;
-const classRouter = require("./routers/class.router").default;
-const scheduleRouter = require("./routers/schedule.router").default;
-const classEnrollmentRouter = require("./routers/classenrollment.router").default;
+const learningRouter = require("./routers/staging/learning");
 const announcementRouter = require("./routers/announcement.router").default;
 const uploadRouter = require("./routers/upload.router").default;
 const paymentRouter = require("./routers/payment.router").default;
@@ -77,15 +73,11 @@ app.set("view engine", "ejs");
 
 // ===== 4. Routes =====
 app.use("/api/auth", authRouter);
-app.use("/api", classRouter);
-app.use("/api", scheduleRouter);
-app.use("/api", classEnrollmentRouter);
+app.use("/api", learningRouter);
 app.use("/api", announcementRouter);
 app.use("/api", postRouter);
 app.use("/api", userRouter);
 app.use("/api", teacherRouter);
-app.use("/api", courseRouter);
-app.use("/api", syllabusRouter);
 app.use("/api", registrationRouter);
 app.use("/api", paymentRouter);
 app.use("/api", uploadRouter);
