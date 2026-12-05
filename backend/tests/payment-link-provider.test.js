@@ -9,7 +9,7 @@ test('malformed provider link response is retained for reconciliation', async ()
     exists: async () => false,
     findOne: () => ({ sort: async () => null }),
     create: async data => ({ ...data, save: async () => {} }),
-    updateOne: async (filter, update) => { state = update.$set.linkState; },
+    updateOne: async (filter, update) => { state = update; },
   };
   let id = 0;
   Module._load = function (request, parent, ...args) {
@@ -25,5 +25,8 @@ test('malformed provider link response is retained for reconciliation', async ()
   try { service = require('../src/services/payment.service'); } finally { Module._load = original; }
   const payos = { paymentRequests: { create: async () => ({ checkoutUrl: 'https://test.invalid' }) } };
   await assert.rejects(service.createCoursePaymentLink(1, 2, { payos, frontendUrl: 'https://test.invalid' }), error => error.status === 503);
-  assert.equal(state, 'unknown');
+  // Đơn phải thành 'failed' và nhả activeKey để học viên thử lại; linkState 'unknown' giữ cho admin đối soát.
+  assert.equal(state.$set.status, 'failed');
+  assert.equal(state.$set.linkState, 'unknown');
+  assert.equal(state.$unset.activeKey, 1);
 });

@@ -22,7 +22,12 @@ async function processVerifiedWebhook(event) {
           throw new AppError(409, 'Đơn đã thanh toán thiếu đăng ký; cần đối soát');
         }
         if (payment.status !== 'paid') {
-          await Payment.updateOne({ id: payment.id }, { $set: { status: 'failed' } }, { session, runValidators: true });
+          // Đơn thất bại phải nhả activeKey, nếu không học viên không thể thanh toán lại khóa học này.
+          await Payment.updateOne(
+            { id: payment.id },
+            { $set: { status: 'failed' }, $unset: { activeKey: 1 } },
+            { session, runValidators: true },
+          );
         }
         return;
       }

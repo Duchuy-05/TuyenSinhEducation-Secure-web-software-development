@@ -24,9 +24,21 @@ const paymentRouter = require("./routers/payment.router");
 
 // ===== 2. Khởi tạo =====
 
+// Đọc cấu hình trust proxy từ TRUST_PROXY (số proxy tin cậy đứng trước backend, ví dụ 1).
+// Mặc định false: không tin X-Forwarded-For, tránh client giả mạo IP để vượt rate limit.
+// Giá trị không hợp lệ thì báo lỗi ngay khi khởi động.
+function resolveTrustProxy(value) {
+  if (value === undefined || value === null || String(value).trim() === "") return false;
+  const text = String(value).trim();
+  if (!/^\d+$/.test(text)) throw new Error("TRUST_PROXY phải là số nguyên không âm");
+  return Number(text);
+}
+
 function createApp() {
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
+// Rate limit dùng req.ip, nên phải khai báo proxy tin cậy để IP thật của client được nhận diện.
+app.set("trust proxy", resolveTrustProxy(process.env.TRUST_PROXY));
 app.use((req, res, next) => { req.requestId = randomUUID(); next(); });
 
 const allowedOrigins = [
@@ -96,4 +108,4 @@ return app;
 }
 
 const app = createApp();
-module.exports = { app, createApp };
+module.exports = { app, createApp, resolveTrustProxy };

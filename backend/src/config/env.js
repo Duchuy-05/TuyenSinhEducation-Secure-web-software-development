@@ -41,11 +41,27 @@ function getRequiredEnvValue(key) {
   return process.env[key].trim();
 }
 
-// Chỉ báo tên biến thiếu, không bao giờ in giá trị
+// Các secret JWT không được dùng giá trị mẫu có sẵn trong .env.example và docker-compose.
+// Nếu dùng, kẻ tấn công có thể tự ký token admin bằng chính giá trị công khai đó.
+const SECRET_KEYS = ['ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET'];
+const PLACEHOLDER_SECRETS = new Set([
+  'your_access_token_secret',
+  'your_refresh_token_secret',
+  'replace_with_long_random_access_secret',
+  'replace_with_long_random_refresh_secret',
+]);
+
+// Chỉ báo tên biến thiếu hoặc đang dùng giá trị mẫu, không bao giờ in giá trị
 function validateEnv(env = process.env, keys = REQUIRED_ENV_KEYS) {
   const missing = getMissingEnvKeys(keys, env);
   if (missing.length > 0) {
     throw new Error(`Server chưa cấu hình biến môi trường bắt buộc: ${missing.join(', ')}`);
+  }
+  const placeholders = keys.filter(
+    (key) => SECRET_KEYS.includes(key) && PLACEHOLDER_SECRETS.has(env[key].trim()),
+  );
+  if (placeholders.length > 0) {
+    throw new Error(`Biến môi trường đang dùng giá trị mẫu, cần thay bằng secret thật: ${placeholders.join(', ')}`);
   }
   return env;
 }

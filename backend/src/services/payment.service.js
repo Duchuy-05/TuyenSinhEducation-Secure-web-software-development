@@ -53,8 +53,14 @@ async function createCoursePaymentLink(userId, courseId, { payos, frontendUrl })
       throw new Error('Invalid payment provider response');
     }
   } catch (error) {
-    await Payment.updateOne({ id }, { $set: { linkState: 'unknown' } });
-    throw new AppError(503, 'Không thể tạo liên kết thanh toán; đơn đang chờ đối soát');
+    // Học viên chưa nhận được link nào nên đơn này được coi là thất bại và nhả activeKey,
+    // để lần thử sau tạo được đơn mới. linkState 'unknown' giữ lại cho admin đối soát với PayOS.
+    // Nếu PayOS vẫn ghi nhận tiền cho orderCode này, webhook trạng thái '00' vẫn xử lý đúng.
+    await Payment.updateOne(
+      { id },
+      { $set: { status: 'failed', linkState: 'unknown' }, $unset: { activeKey: 1 } },
+    );
+    throw new AppError(503, 'Không thể tạo liên kết thanh toán, vui lòng thử lại sau');
   }
   payment.checkoutUrl = result.checkoutUrl || null;
   payment.qrCodeUrl = result.qrCode || null;
