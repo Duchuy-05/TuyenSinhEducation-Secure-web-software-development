@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import type { Course } from '../../services/course.api';
-import FeaturedCourses, { getFeaturedCoursePage } from './FeaturedCourses';
+import type { Course } from '../../../services/course.api';
+import FeaturedCourses, { getFeaturedCoursePage } from '../../../components/landing/FeaturedCourses';
 
 const course = (id: number): Course => ({
   id,

@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import Navbar from './NavBar';
+import Navbar from '../../components/NavBar';
 
-vi.mock('../services/api', () => ({
+vi.mock('../../services/api', () => ({
   authApi: { logout: vi.fn().mockResolvedValue(undefined) },
 }));
 

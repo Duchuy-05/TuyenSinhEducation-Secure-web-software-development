@@ -1,14 +1,14 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { courseApi } from '../services/course.api';
-import LandingPage from './LandingPage';
+import { courseApi } from '../../services/course.api';
+import LandingPage from '../../pages/LandingPage';
 
-vi.mock('../services/course.api', () => ({
+vi.mock('../../services/course.api', () => ({
   courseApi: { getAllCourses: vi.fn().mockResolvedValue([]) },
 }));
 
-vi.mock('../services/teacher.api', () => ({
+vi.mock('../../services/teacher.api', () => ({
   teacherApi: { getAllTeachers: vi.fn().mockResolvedValue([]) },
 }));
 

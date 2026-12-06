@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCurriculumCount, isPublishedCourse, toCourseCardViewModel } from './courseViewModel';
+import { getCurriculumCount, isPublishedCourse, toCourseCardViewModel } from '../../../components/landing/courseViewModel';
 
 const course = { id: 1, title: 'React', category: 'Frontend', shortDesc: 'Build UI', target: 'Portfolio', imageUrl: '', price: 0, status: 'PUBLISHED', format: 'online' } as any;
 

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import CourseProductCard from './CourseProductCard';
+import CourseProductCard from '../../../components/landing/CourseProductCard';
 
 const baseCourse = { id: 1, title: 'React cơ bản', description: null, outcome: null, category: 'Lập trình Frontend', duration: null, curriculumCount: 0, teacherName: null, imageUrl: null, priceLabel: 'Miễn phí', originalPriceLabel: null };
 

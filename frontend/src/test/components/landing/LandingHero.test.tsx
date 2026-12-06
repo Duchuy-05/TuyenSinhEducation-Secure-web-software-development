@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import LandingHero from './LandingHero';
+import LandingHero from '../../../components/landing/LandingHero';
 
 describe('LandingHero', () => {
   it('names the technology course offer and provides conversion routes', () => {
