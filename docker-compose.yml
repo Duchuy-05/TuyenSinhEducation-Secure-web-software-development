@@ -1,18 +1,48 @@
 services:
   mongo:
     image: mongo:7.0
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    # Keyfile được copy vào /tmp rồi cấp quyền 400 cho user mongodb, vì file bind mount trên Windows không giữ quyền đúng.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        cp /run/secrets/mongo-keyfile /tmp/mongo-keyfile &&
+        chown mongodb:mongodb /tmp/mongo-keyfile &&
+        chmod 400 /tmp/mongo-keyfile &&
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /tmp/mongo-keyfile
     restart: unless-stopped
+    environment:
+      # Tài khoản root chỉ dùng cho service mongo-init, lấy từ .env ở thư mục gốc.
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Thiếu MONGO_ROOT_USERNAME trong .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Thiếu MONGO_ROOT_PASSWORD trong .env}
     ports:
       - "127.0.0.1:27018:27017"
     volumes:
-      - mongo_data:/data/db
+      - mongo_data_auth:/data/db
+      - ./docker/mongo/mongo-keyfile:/run/secrets/mongo-keyfile:ro
     healthcheck:
-      test: >-
-        mongosh --quiet --host localhost --eval 'try { quit(rs.status().myState === 1 ? 0 : 1) } catch (e) { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}); quit(1) }'
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 30
+
+  # Service chạy một lần: khởi tạo replica set rs0 và tạo user web_security cho backend.
+  mongo-init:
+    image: mongo:7.0
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Thiếu MONGO_APP_PASSWORD trong .env}
+      MONGO_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Thiếu MONGO_ROOT_USERNAME trong .env}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Thiếu MONGO_ROOT_PASSWORD trong .env}
+    volumes:
+      - ./docker/mongo/init-app-user.js:/init/init-app-user.js:ro
+    command:
+      - sh
+      - -c
+      - mongosh --quiet "mongodb://mongo:27017/admin?directConnection=true" --username "$$MONGO_ROOT_USERNAME" --password "$$MONGO_ROOT_PASSWORD" --authenticationDatabase admin --file /init/init-app-user.js
 
   backend:
     build:
@@ -21,13 +51,14 @@ services:
     container_name: tuyensinh-backend
     restart: unless-stopped
     depends_on:
-      mongo:
-        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: development
       PORT: 3000
       FRONTEND_URL: http://localhost:5173
-      MONGODB_URI: mongodb://mongo:27017/tuyensinh_education?replicaSet=rs0
+      # Backend kết nối tới service mongo trong mạng Docker bằng user web_security (mật khẩu lấy từ .env).
+      MONGODB_URI: mongodb://web_security:${MONGO_APP_PASSWORD:?Thiếu MONGO_APP_PASSWORD trong .env}@mongo:27017/tuyensinh_education?replicaSet=rs0&authSource=tuyensinh_education
       # Bắt buộc phải có trong .env ở thư mục gốc; compose sẽ dừng nếu thiếu, không dùng giá trị mặc định.
       ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?Thiếu ACCESS_TOKEN_SECRET trong .env}
       REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?Thiếu REFRESH_TOKEN_SECRET trong .env}
@@ -60,4 +91,5 @@ services:
       - "5173:5173"
 
 volumes:
-  mongo_data:
+  # Volume mới cho Mongo có xác thực; volume cũ mongo_data không bị xóa.
+  mongo_data_auth:

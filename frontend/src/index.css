@@ -1,7 +1,42 @@
 @import "tailwindcss";
 
+/* Giao diện tối khi <html data-theme="dark">. Không có attribute = sáng. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-display: "Space Grotesk", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", system-ui, sans-serif;
+  --color-brand: #ff5a2a;
+  --color-brand-soft: #ffb199;
+  --color-ink-950: #0f1514;
+  --color-ink-900: #121a19;
+  --color-ink-850: #161f1e;
+
+  --animate-orb-a: orb-a 26s ease-in-out infinite alternate;
+  --animate-orb-b: orb-b 32s ease-in-out infinite alternate;
+  --animate-orb-c: orb-c 38s ease-in-out infinite alternate;
+  --animate-skeleton: skeleton 1.4s linear infinite;
+  --animate-hero-draw: hero-draw 2.4s ease-out;
+  --animate-hero-pulse: hero-pulse 2.4s ease-in-out infinite;
+
+  @keyframes orb-a { to { transform: translate(14vw, 10vw) scale(1.15); } }
+  @keyframes orb-b { to { transform: translate(-12vw, -8vw) scale(1.2); } }
+  @keyframes orb-c { to { transform: translate(-10vw, 8vw) scale(0.85); } }
+  @keyframes skeleton { to { background-position: -200% 0; } }
+  @keyframes hero-draw { from { stroke-dashoffset: 1; } }
+  @keyframes hero-pulse { 50% { transform: scale(1.7); opacity: 0.3; } }
+}
+
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 body, button, input, select, textarea {

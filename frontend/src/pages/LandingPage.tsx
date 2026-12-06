@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import '../styles/LandingPage.css';
-import '../index.css';
 import Navbar from '../components/NavBar';
 import Hero from '../components/Hero';
-import CTA from '../components/CTA';
-import Footer from '../components/Footer';
-import FloatingContact from '../components/FloatingContact';
-import ScrollReveal from '../components/ScrollReveal';
-import CourseFinder from '../components/landing/CourseFinder';
 import FeaturedCourses from '../components/landing/FeaturedCourses';
-import LearningPaths from '../components/landing/LearningPaths';
 import TeacherShowcase from '../components/landing/TeacherShowcase';
+import Footer from '../components/Footer';
 
 export default function LandingPage() {
   const location = useLocation();
@@ -21,7 +14,7 @@ export default function LandingPage() {
   useEffect(() => {
     const sectionId = location.hash.slice(1);
     if (!sectionId) return;
-    if ((sectionId === 'learning-paths' || sectionId === 'teachers') && !featuredCoursesSettled) return;
+    if (sectionId === 'teachers' && !featuredCoursesSettled) return;
 
     const section = document.getElementById(sectionId);
     const headingId = section?.getAttribute('aria-labelledby');
@@ -30,18 +23,21 @@ export default function LandingPage() {
     document.getElementById(headingId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [featuredCoursesSettled, location.hash]);
 
-  return <div className="landing-page-wrapper">
-    <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
-    <Navbar />
-    <main id="main-content">
-      <Hero />
-      <CourseFinder />
-      <ScrollReveal><FeaturedCourses onSettled={handleFeaturedCoursesSettled} /></ScrollReveal>
-      <ScrollReveal forceVisible={location.hash === '#learning-paths'}><LearningPaths /></ScrollReveal>
-      <ScrollReveal forceVisible={location.hash === '#teachers'}><TeacherShowcase /></ScrollReveal>
-      <ScrollReveal><CTA /></ScrollReveal>
-    </main>
-    <Footer />
-    <FloatingContact />
-  </div>;
+  return (
+    <div className="min-h-screen bg-[#f6f8f7] dark:bg-ink-950">
+      <a
+        className="fixed left-4 top-0 z-[10000] -translate-y-[120%] bg-[#17201f] px-4 py-3 text-white focus:translate-y-2"
+        href="#main-content"
+      >
+        Bỏ qua điều hướng
+      </a>
+      <Navbar />
+      <main id="main-content">
+        <Hero />
+        <FeaturedCourses onSettled={handleFeaturedCoursesSettled} />
+        <TeacherShowcase />
+      </main>
+      <Footer />
+    </div>
+  );
 }

@@ -29,12 +29,11 @@ async function main() {
   loadEnv();
   validateEnv(process.env);
   const { app } = require('./app');
-  const { connectMongo } = require('./config/mongodb');
-  const mongoose = require('mongoose');
+  const db = require('./config/db');
   const instance = await startServer({
     app, port: process.env.PORT || 3000,
-    connectDatabase: () => connectDatabases({ mongo: connectMongo, uri: process.env.MONGODB_URI }),
-    disconnectDatabase: () => mongoose.disconnect(),
+    connectDatabase: () => connectDatabases({ mongo: db.connectDatabase, uri: process.env.MONGODB_URI }),
+    disconnectDatabase: db.disconnectDatabase,
   });
   console.log(`Server is running on port ${instance.server.address().port}`);
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
@@ -46,5 +45,9 @@ async function main() {
   });
   return instance;
 }
-if (require.main === module) main().catch(error => { console.error('Startup failed:', error.message); process.exitCode = 1; });
+// In đủ thông tin lỗi (tên, mã, lý do) để phân biệt sai user/mật khẩu với Mongo không truy cập được.
+if (require.main === module) main().catch(error => {
+  console.error('Startup failed:', require('./config/db').describeConnectionError(error));
+  process.exitCode = 1;
+});
 module.exports = { startServer, main, connectDatabases };

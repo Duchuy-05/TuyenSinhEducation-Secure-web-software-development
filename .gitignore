@@ -74,3 +74,6 @@ npm-debug.log
 .chrome-screenshot-profile/
 
 .claude/
+
+# Keyfile của replica set MongoDB trong Docker (bí mật, không commit)
+docker/mongo/mongo-keyfile

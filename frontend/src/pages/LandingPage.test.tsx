@@ -54,7 +54,7 @@ describe('LandingPage shell', () => {
   });
 
   it.each([
-    ['/#learning-paths', 'learning-paths-title'],
+    ['/#learning-paths', 'landing-title'],
     ['/#teachers', 'teachers-title'],
   ])('smoothly scrolls the labelled heading requested by %s below the navbar', async (initialEntry, headingId) => {
     renderPage(initialEntry);
@@ -76,12 +76,12 @@ describe('LandingPage shell', () => {
     });
     vi.mocked(courseApi.getAllCourses).mockReturnValueOnce(pendingCourses);
 
-    renderPage('/#learning-paths');
+    renderPage('/#teachers');
     expect(scrollIntoView).not.toHaveBeenCalled();
 
     resolveCourses([]);
 
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce());
-    expect(scrollIntoView.mock.instances[0]).toBe(document.getElementById('learning-paths-title'));
+    expect(scrollIntoView.mock.instances[0]).toBe(document.getElementById('teachers-title'));
   });
 });

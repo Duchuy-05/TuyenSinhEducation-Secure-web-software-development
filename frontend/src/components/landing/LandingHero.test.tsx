@@ -1,6 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import LandingHero from './LandingHero';
@@ -16,14 +14,18 @@ describe('LandingHero', () => {
   });
 
   it('keeps both title lines in one selectable inline flow', () => {
-    const landingStyles = readFileSync(resolve('src/styles/LandingPage.css'), 'utf8');
-    const titleStyles = landingStyles.match(/\.landing-hero h1 span\s*\{([^}]+)\}/)?.[1] ?? '';
-    const styleProbe = document.createElement('div');
-    styleProbe.style.cssText = titleStyles;
     render(<MemoryRouter><LandingHero /></MemoryRouter>);
 
-    expect(styleProbe.style.display).toBe('inline');
-    expect(screen.getByRole('heading', { level: 1 }).querySelector('br')).toHaveClass('landing-title-break');
+    expect(screen.getByTestId('landing-title-line-1')).toHaveClass('inline');
+    expect(screen.getByTestId('landing-title-line-2')).toHaveClass('inline');
+    expect(screen.getByRole('heading', { level: 1 }).querySelector('br')).toBeInTheDocument();
+  });
+
+  it('exposes the roadmap graphic and is the target of the learning-paths anchor', () => {
+    const { container } = render(<MemoryRouter><LandingHero /></MemoryRouter>);
+
+    expect(screen.getByRole('img', { name: /lộ trình học qua bốn chặng/i })).toBeInTheDocument();
+    expect(container.querySelector('#learning-paths')).toHaveAttribute('aria-labelledby', 'landing-title');
   });
 
   it('does not render selectable whitespace between the title lines', () => {

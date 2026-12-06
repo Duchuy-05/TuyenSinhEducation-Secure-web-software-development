@@ -21,11 +21,11 @@ describe('Navbar', () => {
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
-  it('adds the scrolled header class after the scroll threshold', () => {
+  it('marks the header as scrolled after the scroll threshold', () => {
     Object.defineProperty(window, 'scrollY', { configurable: true, value: 9 });
     const { container } = renderNav();
     window.dispatchEvent(new Event('scroll'));
-    expect(container.querySelector('header')).toHaveClass('site-header--scrolled');
+    expect(container.querySelector('header')).toHaveAttribute('data-scrolled', 'true');
   });
 
   it('opens and dismisses the mobile navigation with focus restoration', async () => {
