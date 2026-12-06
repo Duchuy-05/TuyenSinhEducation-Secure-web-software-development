@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\" \"src/**/*.test.js\"",
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "db:setup": "node scripts/setup-database.js"
   },
   "keywords": [],
   "author": "",
