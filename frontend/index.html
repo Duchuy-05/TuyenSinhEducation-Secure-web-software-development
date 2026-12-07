@@ -17,12 +17,14 @@
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap"
     />
     <!-- Áp dụng theme trước khi vẽ trang để không bị nháy màu.
-         Chỉ trang chủ ('/') dùng theme đã lưu (mặc định: tối); các trang khác luôn nền sáng.
-         Danh sách này phải khớp DARK_CAPABLE_PATHS trong src/hooks/useTheme.ts -->
+         Chỉ các trang hỗ trợ nền tối dùng theme đã lưu (mặc định: tối); các trang khác luôn nền sáng.
+         Điều kiện này phải khớp supportsDarkTheme trong src/hooks/useTheme.ts -->
     <script>
       try {
         var t = localStorage.getItem('theme');
-        var theme = location.pathname === '/' && (t === 'light' || t === 'dark') ? t : (location.pathname === '/' ? 'dark' : 'light');
+        var p = location.pathname;
+        var darkCapable = p === '/' || p === '/my-class/create' || p === '/lien-he' || p === '/danh-muc-khoa-hoc' || /^\/(instructor|khoa-hoc)(\/|$)/.test(p);
+        var theme = darkCapable ? (t === 'light' || t === 'dark' ? t : 'dark') : 'light';
         document.documentElement.setAttribute('data-theme', theme);
         document.documentElement.style.colorScheme = theme;
       } catch (e) {}

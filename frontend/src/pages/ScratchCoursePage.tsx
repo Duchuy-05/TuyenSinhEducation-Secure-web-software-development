@@ -11,7 +11,7 @@ const ScratchCoursePage: React.FC = () => {
     }, []);
 
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
+        <div className="catalog-scope min-h-screen bg-gray-50 flex flex-col font-sans">
             <Navbar />
 
             {/* HERO SECTION (Kids-Centric) - Vibrant & Playful */}
@@ -19,7 +19,7 @@ const ScratchCoursePage: React.FC = () => {
                 {/* Decorative elements */}
                 <div className="absolute top-20 left-10 w-20 h-20 bg-white opacity-20 rounded-full blur-xl animate-pulse"></div>
                 <div className="absolute bottom-10 right-20 w-32 h-32 bg-orange-600 opacity-20 rounded-full blur-2xl"></div>
-                
+
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="flex flex-col lg:flex-row items-center gap-12">
                         {/* Text Content */}
@@ -33,7 +33,7 @@ const ScratchCoursePage: React.FC = () => {
                             <p className="text-lg md:text-xl mb-8 opacity-95 max-w-2xl mx-auto lg:mx-0 font-medium leading-relaxed drop-shadow-md">
                                 {course.shortDesc}
                             </p>
-                            
+
                             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                                 <button className="px-8 py-4 bg-white text-orange-500 rounded-full font-bold text-lg shadow-xl hover:bg-orange-50 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex items-center justify-center gap-2">
                                     Đăng Ký Học Ngay <ArrowRight size={20} />
@@ -47,9 +47,9 @@ const ScratchCoursePage: React.FC = () => {
                         {/* Image/Visuals */}
                         <div className="flex-1 w-full max-w-lg lg:max-w-none relative group">
                             <div className="absolute inset-0 bg-white rounded-3xl rotate-3 transform group-hover:rotate-6 transition-transform duration-500 opacity-50 shadow-2xl"></div>
-                            <img 
-                                src={course.imageUrl} 
-                                alt={course.title} 
+                            <img
+                                src={course.imageUrl}
+                                alt={course.title}
                                 className="relative z-10 w-full h-auto rounded-3xl shadow-2xl border-4 border-white transform group-hover:-translate-y-2 transition-transform duration-500 object-cover"
                             />
                             {/* Floating badge */}
@@ -71,10 +71,10 @@ const ScratchCoursePage: React.FC = () => {
             <section className="py-20 bg-gray-50 flex-grow">
                 <div className="container mx-auto px-4">
                     <div className="flex flex-col lg:flex-row gap-10">
-                        
+
                         {/* Left Column: Syllabus & Teacher */}
                         <div className="flex-grow lg:w-2/3 space-y-10">
-                            
+
                             {/* Value Proposition */}
                             <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
                                 <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
@@ -115,9 +115,9 @@ const ScratchCoursePage: React.FC = () => {
                             <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
                                 <h2 className="text-2xl font-bold text-gray-800 mb-6">Giảng viên hướng dẫn</h2>
                                 <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-start bg-blue-50 p-6 rounded-xl border border-blue-100">
-                                    <img 
-                                        src={course.teacher.avatarUrl} 
-                                        alt={course.teacher.fullName} 
+                                    <img
+                                        src={course.teacher.avatarUrl}
+                                        alt={course.teacher.fullName}
                                         className="w-24 h-24 rounded-full object-cover shadow-md border-4 border-white"
                                     />
                                     <div className="text-center sm:text-left">
@@ -172,7 +172,7 @@ const ScratchCoursePage: React.FC = () => {
                                         </button>
                                     </form>
                                     <p className="text-center text-xs text-gray-500 mt-4">
-                                        Hoặc gọi Hotline: <strong className="text-orange-600 text-sm">1900 5555</strong>
+                                        Hoặc gọi Hotline: <strong className="text-orange-600 text-sm">0926008221</strong>
                                     </p>
                                 </div>
                             </div>

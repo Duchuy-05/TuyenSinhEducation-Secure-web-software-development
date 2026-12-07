@@ -66,7 +66,7 @@ const CourseCatalogPage: React.FC = () => {
         <div className='wapper'>
             <Navbar />
 
-            <div className="min-h-screen bg-gray-50 text-gray-800 font-sans relative">
+            <div className="catalog-scope min-h-screen bg-gray-50 text-gray-800 font-sans relative">
                 <div className={`fixed inset-0 bg-black/40 z-40 transition-opacity duration-300 pointer-events-none ${isCategoryHovered ? 'opacity-100' : 'opacity-0'}`} />
 
                 <CatalogNavbar

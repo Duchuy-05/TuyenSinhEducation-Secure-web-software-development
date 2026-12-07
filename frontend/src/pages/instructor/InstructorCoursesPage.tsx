@@ -4,13 +4,13 @@ import CourseCard from './course-builder/components/CourseCard';
 import { useInstructorCourses } from './hooks/useInstructorCourses';
 
 const CoursesPage: React.FC = () => {
-  const { 
-    courses, 
-    isLoading, 
-    handleCreateCourse, 
-    handlePublish, 
-    handleUnpublish, 
-    handleEditCourse 
+  const {
+    courses,
+    isLoading,
+    handleCreateCourse,
+    handlePublish,
+    handleUnpublish,
+    handleEditCourse
   } = useInstructorCourses();
 
   // --- STATE TÌM KIẾM & BỘ LỌC ---
@@ -54,9 +54,6 @@ const CoursesPage: React.FC = () => {
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
             Quản lý khóa học
           </h1>
-          <p className="text-slate-500 mt-1 text-sm">
-            Thiết kế, sửa đổi và xuất bản các khóa học của bạn
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -64,31 +61,28 @@ const CoursesPage: React.FC = () => {
           <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                statusFilter === 'ALL'
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${statusFilter === 'ALL'
                   ? 'bg-blue-50 text-blue-600 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
+                }`}
             >
               Tất cả <span className="ml-1 opacity-75">({counts.all})</span>
             </button>
             <button
               onClick={() => setStatusFilter('DRAFT')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                statusFilter === 'DRAFT'
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${statusFilter === 'DRAFT'
                   ? 'bg-amber-50 text-amber-600 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
+                }`}
             >
               Bản nháp <span className="ml-1 opacity-75">({counts.draft})</span>
             </button>
             <button
               onClick={() => setStatusFilter('PUBLISHED')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                statusFilter === 'PUBLISHED'
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${statusFilter === 'PUBLISHED'
                   ? 'bg-emerald-50 text-emerald-600 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
+                }`}
             >
               Đã xuất bản <span className="ml-1 opacity-75">({counts.published})</span>
             </button>

@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-    Search, Bell, MessageSquare, Menu, X,
+    Search, Menu, X,
     LayoutDashboard, BookOpen, Users,
     FileText, Award, DollarSign, LogOut
 } from 'lucide-react';
 import { authApi } from '../services/api';
+import ThemeToggle from '../components/ThemeToggle';
 
 const InstructorLayout: React.FC = () => {
     const location = useLocation();
@@ -50,7 +51,7 @@ const InstructorLayout: React.FC = () => {
     const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
     return (
-        <div className="flex h-screen bg-[#F8FAFC] font-sans overflow-hidden">
+        <div className="instructor-scope flex h-screen bg-[#F8FAFC] font-sans overflow-hidden">
 
             {/* Mobile Sidebar Overlay */}
             {isSidebarOpen && (
@@ -93,13 +94,13 @@ const InstructorLayout: React.FC = () => {
                                     className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group relative
                                         ${isActive
                                             ? 'bg-orange-50 text-[#E5664B]'
-                                            : 'text-gray-600 hover:bg-gray-50 hover:text-[#1F2937]'
+                                            : 'text-gray-600 hover:bg-orange-50 hover:text-[#E5664B]'
                                         }`}
                                 >
                                     {isActive && (
                                         <div className="absolute left-0 top-1/2 transform -translate-y-1/2 w-1 h-8 bg-[#E5664B] rounded-r-md"></div>
                                     )}
-                                    <div className={isActive ? "text-[#E5664B]" : "text-gray-400 group-hover:text-gray-600"}>
+                                    <div className={isActive ? "text-[#E5664B]" : "text-gray-400 group-hover:text-[#E5664B]"}>
                                         {item.icon}
                                     </div>
                                     <span className="font-medium text-sm">{item.name}</span>
@@ -113,7 +114,7 @@ const InstructorLayout: React.FC = () => {
                 <div className="p-4 border-t border-[#E5E7EB]">
                     <button 
                         onClick={handleLogout}
-                        className="flex items-center gap-3 px-4 py-3 w-full rounded-xl transition-all duration-200 text-gray-600 hover:bg-red-50 hover:text-red-600 font-medium text-sm group"
+                        className="flex items-center gap-3 px-4 py-3 w-full rounded-xl transition-all duration-200 text-gray-600 hover:bg-red-50 hover:text-red-600 font-medium text-sm group cursor-pointer"
                     >
                         <div className="text-gray-400 group-hover:text-red-600">
                             <LogOut size={20} />
@@ -154,17 +155,7 @@ const InstructorLayout: React.FC = () => {
 
                     {/* Right: Actions & User */}
                     <div className="flex items-center gap-2 sm:gap-4">
-                        <div className="flex items-center gap-1 sm:gap-2 border-r border-[#E5E7EB] pr-2 sm:pr-4">
-                            <button className="p-2 text-gray-500 hover:text-[#E5664B] hover:bg-orange-50 rounded-full transition-colors relative">
-                                <Bell size={20} />
-                                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#E5664B] rounded-full border border-white"></span>
-                            </button>
-                            <button className="p-2 text-gray-500 hover:text-[#E5664B] hover:bg-orange-50 rounded-full transition-colors relative hidden sm:block">
-                                <MessageSquare size={20} />
-                                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-500 rounded-full border border-white"></span>
-                            </button>
-                        </div>
-
+                    <ThemeToggle className="text-gray-500 hover:bg-orange-50" />
                     {/* User Avatar & Info */}
                     <div className="pl-2 sm:pl-4 flex items-center">
                         {user ? (

@@ -30,7 +30,59 @@
   --section-gap: clamp(4.5rem, 10vw, 9rem);
   --motion-fast: 180ms;
   --motion-base: 250ms;
+
+  /* Token màu cho trang Chi tiết khóa học (xem bản tối bên dưới) */
+  --d-section: #F5F7FA;
+  --d-card: #ffffff;
+  --d-card-alt: #FAFAFA;
+  --d-tile: #F9FAFB;
+  --d-border: #E5E7EB;
+  --d-border-soft: #EEF0F3;
+  --d-dashed: #F3F4F6;
+  --d-title: #1F2937;
+  --d-text: #4B5563;
+  --d-muted: #6B7280;
+  --d-faint: #9CA3AF;
+  --d-chip: #FFF1ED;
+  --d-ok-bg: #ECFDF3;
+  --d-badge-bg: #EFF6FF;
+  --d-badge-text: #2563EB;
+  --d-dark-card: #111827;
 }
+
+/* ===== Giao diện tối (<html data-theme="dark">) cho Liên hệ, Chi tiết khóa học, hộp thoại liên hệ ===== */
+:root[data-theme="dark"] {
+  --color-ground: #0f1514;
+  --color-surface: #1f2b2a;
+  --color-paper: #161f1e;
+  --color-ink: #eef3f0;
+  --color-muted: #a9b5b2;
+  --color-accent-strong: #ff8a63;
+
+  --d-section: #0f1514;
+  --d-card: #161f1e;
+  --d-card-alt: #1a2423;
+  --d-tile: #1b2625;
+  --d-border: rgba(255, 255, 255, 0.1);
+  --d-border-soft: rgba(255, 255, 255, 0.07);
+  --d-dashed: rgba(255, 255, 255, 0.08);
+  --d-title: #eef3f0;
+  --d-text: #c3cecb;
+  --d-muted: #98a8a6;
+  --d-faint: #7f908e;
+  --d-chip: rgba(255, 90, 42, 0.16);
+  --d-ok-bg: rgba(34, 197, 94, 0.16);
+  --d-badge-bg: rgba(59, 130, 246, 0.2);
+  --d-badge-text: #93c5fd;
+  --d-dark-card: #1f2b2a;
+}
+:root[data-theme="dark"] .form-control { background: #0f1514; border-color: #455654; color: var(--color-ink); }
+:root[data-theme="dark"] .contact-options a:hover { background: #2a3836; }
+:root[data-theme="dark"] .contact-launcher { background: #2a3836; color: #eef3f0; }
+:root[data-theme="dark"] .contact-launcher:hover { background: var(--color-accent); color: #17201f; }
+:root[data-theme="dark"] .dialog-backdrop { background: rgba(0, 0, 0, 0.7); }
+/* Bản đồ Google luôn sáng: đảo màu để hợp nền tối */
+:root[data-theme="dark"] .map-container iframe { filter: invert(0.9) hue-rotate(180deg); }
 
 /* Nằm trong @layer base để các class Tailwind (utilities) ghi đè được */
 @layer base {
