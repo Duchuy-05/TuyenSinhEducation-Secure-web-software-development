@@ -29,7 +29,7 @@ export default function TeacherShowcase({ loadTeachers = teacherApi.getAllTeache
               Đội ngũ <span className="bg-gradient-to-r from-[#e0431a] to-[#ff7a4d] bg-clip-text text-transparent dark:from-brand dark:to-brand-soft">giảng viên</span>
             </h2>
           </div>
-          <a className="font-semibold text-inherit underline decoration-current/45 underline-offset-[6px] hover:decoration-current" href="#lien-he">Liên hệ tư vấn</a>
+          <a className="font-semibold text-inherit underline decoration-current/45 underline-offset-[6px] hover:decoration-current" href="/lien-he">Liên hệ tư vấn</a>
         </div>
 
         <AsyncSectionState status={status} title="Giảng viên" onRetry={load} emptyAction={{ label: 'Liên hệ tư vấn', href: '/lien-he' }}>
