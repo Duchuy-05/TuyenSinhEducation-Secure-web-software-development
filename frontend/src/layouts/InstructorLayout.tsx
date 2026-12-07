@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     Search, Bell, MessageSquare, Menu, X,
-    LayoutDashboard, BookOpen, Presentation, Users,
-    FileText, CheckSquare, Award, DollarSign, Settings, LogOut
+    LayoutDashboard, BookOpen, Users,
+    FileText, Award, DollarSign, LogOut
 } from 'lucide-react';
 import { authApi } from '../services/api';
 
@@ -43,12 +43,8 @@ const InstructorLayout: React.FC = () => {
     const navItems = [
         { name: 'Tổng quan', path: '/instructor', icon: <LayoutDashboard size={20} /> },
         { name: 'Quản lý khóa học', path: '/instructor/courses', icon: <BookOpen size={20} /> },
-        { name: 'Quản lý lớp học', path: '/instructor/my-class', icon: <Presentation size={20} /> },
         { name: 'Học viên', path: '/instructor/students', icon: <Users size={20} /> },
         { name: 'Bài tập', path: '/instructor/assignments', icon: <FileText size={20} /> },
-        { name: 'Kiểm tra', path: '/instructor/quizzes', icon: <CheckSquare size={20} /> },
-        { name: 'Thông báo', path: '/instructor/notifications', icon: <Bell size={20} /> },
-        { name: 'Cài đặt', path: '/instructor/settings', icon: <Settings size={20} /> },
     ];
 
     const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);

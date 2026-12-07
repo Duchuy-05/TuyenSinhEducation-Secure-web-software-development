@@ -21,6 +21,7 @@ import StudentLayout from './layouts/StudentLayout';
 import MyCoursesPage from './pages/student/MyCoursesPage';
 import InstructorLayout from './layouts/InstructorLayout';
 import ProtectedRoute from './components/ProtectedRoute';
+import ThemeScope from './components/ThemeScope';
 import InstructorDashboardPage from './pages/instructor/InstructorDashboardPage';
 import InstructorCoursesPage from './pages/instructor/InstructorCoursesPage';
 // import InstructorCourseDetailPage from './pages/instructor/InstructorCourseDetailPage';
@@ -40,6 +41,7 @@ import EditPost from './pages/admin/EditPost';
 function App() {
   return (
     <BrowserRouter>
+      <ThemeScope />
       <Routes>
         {/* Đường dẫn trang chủ */}
         <Route path="/" element={<LandingPage />} />

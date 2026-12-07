@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, LogOut, Menu, UserRound, X } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../services/api';
 import { useDismissibleLayer } from './landing/useDismissibleLayer';
+import { supportsDarkTheme } from '../hooks/useTheme';
 import ThemeToggle from './ThemeToggle';
 
 interface StoredUser { name?: string; fullName?: string; email?: string }
@@ -32,6 +33,7 @@ const Navbar = () => {
   const [accountOpen, setAccountOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(() => window.scrollY > SCROLL_SURFACE_THRESHOLD);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileLayerRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
@@ -97,7 +99,7 @@ const Navbar = () => {
         </ul>
 
         <div className="flex items-center gap-[18px] justify-self-end">
-          <ThemeToggle />
+          {supportsDarkTheme(pathname) && <ThemeToggle />}
           {user ? (
             <div className="relative">
               <button

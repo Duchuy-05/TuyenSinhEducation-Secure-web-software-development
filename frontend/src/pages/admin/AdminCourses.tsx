@@ -127,7 +127,8 @@ const AdminCourses: React.FC = () => {
                 lessonDuration: formData.lessonDuration,
                 classSize: formData.classSize,
                 format: formData.format,
-                price: formData.price,
+                // Học phí nhập dạng chuỗi trong ô text, backend yêu cầu số nguyên nên phải chuyển sang Number.
+                price: Number(formData.price),
                 status: formData.status
             };
 
