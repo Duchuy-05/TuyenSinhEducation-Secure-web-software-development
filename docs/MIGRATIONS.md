@@ -1,146 +1,175 @@
-# Hướng Dẫn sử dụng Database Migration (TypeORM & MySQL)
+# Cơ sở dữ liệu và migration (MongoDB + Mongoose)
 
-Tài liệu này cung cấp hướng dẫn vận hành, triển khai và xử lý sự cố migration cơ sở dữ liệu cho hệ thống backend Duc Huy Edu.
+Hệ thống dùng **MongoDB** qua **Mongoose**. Không còn MySQL/TypeORM. Schema của mỗi collection được định nghĩa trong `backend/src/models/*.model.js` và là nguồn sự thật duy nhất.
 
----
+MongoDB không có file migration kiểu SQL. Thay vào đó:
 
-## 1. Giới thiệu: Migration so với Synchronize
-
-- **Cũ (`synchronize: true`):**
-  TypeORM tự động so sánh entity JavaScript với database lúc ứng dụng khởi động và trực tiếp thực thi các câu lệnh `ALTER TABLE` / `CREATE TABLE`. Cơ chế này **rất nguy hiểm trên production** vì:
-  - Dễ vô tình làm mất cột, mất dữ liệu hoặc lock bảng lúc server khởi động.
-  - Không lưu lại lịch sử thay đổi để theo dõi (audit) hoặc hoàn tác (rollback).
-  - Không thể review mã SQL DDL trước khi áp dụng.
-
-- **Mới (Explicit Migrations):**
-  - `synchronize: false` và `migrationsRun: false` hoàn toàn. Ứng dụng khi chạy chỉ đọc schema sẵn có, không tự thay đổi schema DB.
-  - Mọi thay đổi schema được mô tả trong các file migration có dấu thời gian (timestamp) với hai phương thức rõ ràng: `up()` (áp dụng) và `down()` (hoàn tác).
-  - Lịch sử thực thi được ghi nhận trong bảng `migrations` trên database.
-  - Migration chỉ được thực thi thủ công hoặc qua CI/CD pipeline bằng câu lệnh chuyên biệt trước khi deploy app.
-
----
-
-## 2. Cấu hình môi trường
-
-TypeORM CLI và script migration nạp biến môi trường độc lập, chỉ yêu cầu URL kết nối database:
-
-- `MYSQL_URL`: Chuỗi kết nối MySQL chuẩn (ví dụ: `mysql://user:password@localhost:3306/dbname`).
-  - Được nạp từ `backend/.env` hoặc truyền trực tiếp qua biến môi trường shell.
-  - Không yêu cầu các biến của dịch vụ bên thứ ba như `JWT_SECRET`, `PAYOS_CLIENT_ID`, v.v.
-- `DB_TYPE` *(tùy chọn)*: Mặc định là `mysql`. Khi kết nối với MariaDB (ví dụ môi trường phát triển local XAMPP), cấu hình `DB_TYPE=mariadb` để TypeORM điều chỉnh cách đối chiếu metadata chính xác.
-- `MIGRATION_TEST_MYSQL_URL`: Chuỗi kết nối database dùng riêng cho test tích hợp (bắt buộc tên database phải có hậu tố `_migration_test` để đảm bảo an toàn, ví dụ `trangtuyensinh_migration_test`).
-
----
-
-## 3. Bảng tra cứu câu lệnh
-
-Tất cả câu lệnh được thực thi trong thư mục `backend/`:
-
-| Command | Usage |
+| Việc cần làm | Cách thực hiện |
 |---|---|
-| `npm run migration:show` | Migration status |
-| `npm run migration:run` | Apply pending migrations |
-| `npm run migration:revert` | Revert the latest migration |
-| `npm run migration:generate -- src/models/migrations/<Name>` | Generate JavaScript migration |
-| `npm run migration:check-baseline` | Check baseline schema |
-| `npm test` | Run tests |
+| Tạo collection và index | `npm run db:setup` (Mongoose cũng tự tạo index khi backend khởi động) |
+| Khởi tạo collection, index, bộ đếm ID | `npm run db:setup` (`backend/scripts/setup-database.js`) |
+| Đổi cấu trúc dữ liệu cũ | Viết script `updateMany` riêng (xem mục 6) |
 
 ---
 
-## 4. Quy trình áp dụng migration
+## 1. Cấu hình kết nối
 
-### A. Đối với Database trống (Fresh Database / Môi trường mới)
-
-1. Kiểm tra trạng thái các migration pending:
-   ```bash
-   npm run migration:show
-   ```
-2. Thực thi toàn bộ migration:
-   ```bash
-   npm run migration:run
-   ```
-3. Xác nhận lại toàn bộ migration đã được đánh dấu `[X]`:
-   ```bash
-   npm run migration:show
-   ```
+- Biến môi trường: `MONGODB_URI` (bắt buộc, phải có tên database).
+- Local: `mongodb://127.0.0.1:27017/tuyensinh_education`.
+- Docker Compose: service `mongo` (replica set `rs0`), user ứng dụng `web_security`, database `tuyensinh_education`. Mật khẩu lấy từ `.env` (`MONGO_APP_PASSWORD`, `MONGO_ROOT_*`).
+- Log kết nối đã che mật khẩu (`maskUri` trong `backend/src/config/db.js`).
 
 ---
 
-### B. Đối với Database ĐANG CÓ DỮ LIỆU (Baseline chuyển đổi)
+## 2. Danh sách collection (12)
 
-Khi chuyển từ `synchronize` sang migrations trên database đã có dữ liệu, các bảng đã tồn tại sẵn. Chạy lại `migration:run` thông thường sẽ báo lỗi `Table already exists`. Quy trình chuyển đổi an toàn:
+Mọi collection nghiệp vụ có trường số nguyên `id` (duy nhất, tự tăng bằng bộ đếm) bên cạnh `_id` của Mongo. Collection có `timestamps` tự có `createdAt`, `updatedAt`. Tất cả `__v` do Mongoose thêm, trừ `counters`.
 
-1. **Xác định database đích & Sao lưu (Backup):**
-   - Tạo bản dump backup đầy đủ trước khi thực hiện:
-     ```bash
-     mysqldump -u <user> -p --routines --triggers --single-transaction <dbname> > backup_before_migration.sql
-     ```
-   - Thử nghiệm restore file backup trên một database thử nghiệm cục bộ để xác minh tính toàn vẹn của backup.
-2. **Dừng các tác vụ ghi (Stop Writes / Maintenance Window):**
-   - Tạm dừng ứng dụng hoặc chuyển sang chế độ bảo trì để ngăn chặn dữ liệu mới ghi vào DB trong quá trình kiểm tra.
-3. **Kiểm tra schema baseline (`migration:check-baseline`):**
-   - Chạy lệnh kiểm tra chỉ đọc:
-     ```bash
-     npm run migration:check-baseline
-     ```
-   - Lệnh này sử dụng Schema Builder để so sánh cấu trúc hiện tại của DB với metadata entity của hệ thống.
-   - Chỉ dùng lệnh này khi `InitialSchema` là migration duy nhất được nạp; các phiên bản sau cần kiểm tra schema theo migration tương ứng.
-   - Nếu output báo **SUCCESS**, TypeORM không phát hiện câu lệnh DDL cần thiết so với metadata entity hiện tại. Vẫn cần kiểm tra migration đang chờ và dữ liệu trước khi đánh dấu baseline.
-4. **Đánh dấu migration baseline đã chạy mà không tạo lại bảng (`--fake`):**
-   - **Lưu ý quan trọng:** Chỉ dùng cờ `--fake` khi `InitialSchema` là migration pending duy nhất và schema đã được `check-baseline` xác nhận khớp! Không chạy `--fake` nếu có nhiều migration pending khác.
-   - Chạy lệnh:
-     ```bash
-     npm run migration:run -- --fake
-     ```
-5. **Kiểm tra hậu kiểm (Verification):**
-   - Kiểm tra `migration:show` để đảm bảo baseline đã đánh dấu `[X]`.
-   - Kiểm tra số lượng bản ghi trên các bảng trọng yếu (users, courses, registrations, orders, v.v.) để chắc chắn dữ liệu nguyên vẹn.
+### users — `user.model.js` (timestamps)
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | Number | bắt buộc, unique, ≥ 1 |
+| `fullName` | String | bắt buộc |
+| `email` | String | bắt buộc, lowercase, trim, **unique** |
+| `phone` | String | |
+| `passwordHash` | String | ẩn mặc định (`select: false`) |
+| `avatarUrl` | String | |
+| `googleId` | String | unique một phần (chỉ khi là chuỗi) |
+| `role` | `student` / `teacher` / `admin` | mặc định `student` |
+| `isVerified` | Boolean | mặc định `false` |
+| `otp`, `otpHash`, `otpExpiresAt`, `otpAttempts` | String/String/Date/Number | ẩn mặc định; `otpAttempts` mặc định 0 |
+
+### teachers — `teacher.model.js` (timestamps)
+`id` (unique), `userId`, `fullName` (bắt buộc), `email` (lowercase), `phone`, `title`, `experience`, `company`, `specialization`, `bio`, `avatarUrl`.
+Index: `email` unique một phần (khi là chuỗi), `userId` unique một phần (khi là số).
+
+### courses — `course.model.js` (timestamps)
+`id` (unique), `courseGroupId`, `teacherId`, `userId`, `category`, `title` (bắt buộc), `shortDesc`, `target`, `imageUrl`, `duration`, `sessionCount`, `frequency`, `lessonDuration`, `classSize`, `format` (`online`/`offline`/`hybrid`, mặc định `online`), `price` (≥ 0, mặc định 0), `discountPrice`, `status` (`draft`/`published`/`archived`, mặc định `draft`), `courseData` (Mixed), `blocks` (Mixed).
+
+### course_syllabuses — `course-syllabus.model.js`
+`id` (unique), `courseId` (bắt buộc), `orderIndex` (mặc định 0), `title` (bắt buộc), `description`.
+
+### classes — `class.model.js`
+`id` (unique), `courseId`, `teacherId`, `className`, `startDate` (đều bắt buộc), `endDate`, `maxStudents` (≥ 1, mặc định 30), `status` (`upcoming`/`ongoing`/`completed`, mặc định `upcoming`).
+
+### class_enrollments — `class-enrollment.model.js`
+`id` (unique), `classId`, `userId`, `enrolledAt` (bắt buộc), `status` (`active`/`completed`/`dropped`, mặc định `active`).
+Index: `{classId, userId}` unique (một người chỉ ghi danh một lần vào một lớp).
+
+### schedules — `schedule.model.js`
+`id` (unique), `classId`, `sessionTitle`, `sessionNumber`, `startTime`, `endTime` (đều bắt buộc), `location`, `status` (`upcoming`/`ongoing`/`completed`, mặc định `upcoming`).
+
+### announcements — `announcement.model.js` (timestamps)
+`id` (unique), `classId`, `teacherId`, `title`, `content` (bắt buộc), `type` (`general`/`urgent`/`homework`, mặc định `general`), `isPinned` (mặc định `false`).
+Index: `{classId: 1, isPinned: -1, createdAt: -1, id: -1}`.
+
+### posts — `post.model.js` (timestamps)
+`id` (unique), `title`, `slug` (**unique**), `content` (bắt buộc), `thumbnailUrl`, `shortDesc`, `authorName`, `status` (`draft`/`published`, mặc định `draft`).
+
+### registrations — `registration.model.js`
+`id` (unique), `courseId`, `contactName`, `contactEmail` (bắt buộc), `userId`, `paymentId`, `contactPhone` (mặc định rỗng), `note`, `status` (`pending`/`contacted`/`confirmed`/`cancelled`, mặc định `pending`), `handledBy`, `registeredAt` (mặc định hiện tại), `contactedAt`.
+Index: `paymentId` unique một phần (khi là số).
+
+### payments — `payment.model.js` (timestamps)
+`id` (unique), `orderCode` (**unique**), `userId`, `courseId`, `amount` (≥ 1, số nguyên), `status` (`pending`/`paid`/`cancelled`/`failed`, mặc định `pending`), `paymentMethod` (`payos_auto`/`admin_manual`/null), `payosTransactionId`, `checkoutUrl`, `qrCodeUrl`, `paymentLinkExpiresAt`, `paymentNote`, `activeKey`, `linkState` (`creating`/`ready`/`unknown`, mặc định `creating`), `legacyImported` (mặc định `false`).
+Index: `{userId, createdAt: -1}`; `activeKey` unique một phần (khi là chuỗi, chặn tạo hai thanh toán đang hoạt động trùng nhau).
+
+### counters — `counter.model.js` (không có `__v`)
+`_id` (String, tên bộ đếm), `sequence` (Number ≥ 0). Mỗi collection có trường `id` cần một bộ đếm cùng tên collection (ví dụ `_id: "users"`). `getNextId` (`backend/src/services/id.service.js`) **không tự tạo** bộ đếm: nếu thiếu sẽ báo lỗi `Counter not initialized`. Bộ đếm được tạo bởi `npm run db:setup` (mục 4). Riêng thanh toán còn có `payment_order_codes` cho `orderCode`.
 
 ---
 
-### C. Xử lý khi Schema hiện tại bị LỆCH (Schema Drift)
+## 3. Quan hệ giữa các collection
 
-Nếu `migration:check-baseline` báo **FAILURE** và liệt kê các câu lệnh DDL khác biệt:
-- **TUYỆT ĐỐI KHÔNG** bật lại `synchronize: true`.
-- **TUYỆT ĐỐI KHÔNG** tự ý `DROP TABLE` hoặc sửa tay trực tiếp trên DB production.
-- **Biện pháp chuẩn:**
-  1. Đánh giá danh sách `Differences` do tool chỉ ra.
-  2. Tạo một migration chuyển tiếp (transitional migration) riêng để đưa các cột/chỉ mục bị thiếu hoặc sai kiểu về đúng chuẩn của entity.
-  3. Kiểm thử migration chuyển tiếp trên database staging/bản sao backup trước khi áp dụng vào production.
+Mongo không có khóa ngoại. Quan hệ lưu bằng trường `id` số (không phải `_id`) và **do tầng service kiểm tra**:
+
+- `courses.teacherId` → `teachers.id`; `teachers.userId` → `users.id`
+- `course_syllabuses.courseId`, `classes.courseId`, `payments.courseId`, `registrations.courseId` → `courses.id`
+- `classes.teacherId` → `teachers.id`; `schedules.classId`, `announcements.classId`, `class_enrollments.classId` → `classes.id`
+- `class_enrollments.userId`, `payments.userId`, `registrations.userId` → `users.id`
+- `registrations.paymentId` → `payments.id`
+
+Vì không có ràng buộc ở tầng DB, khi xóa bản ghi cha phải xử lý bản ghi con trong code.
 
 ---
 
-## 5. Quy trình thêm Migration mới khi thay đổi Entity
+## 4. Khởi tạo / đồng bộ database (`npm run db:setup`)
 
-Mỗi khi bạn sửa đổi model hoặc thêm entity mới:
+Lệnh duy nhất để chuẩn bị database. Chạy trong `backend/`, bắt buộc truyền một trong hai cờ:
 
-1. **Sửa đổi Entity:** Cập nhật code trong `src/models/entities/*.js`.
-2. **Sinh Migration:** Chạy lệnh generate:
-   ```bash
-   npm run migration:generate -- src/models/migrations/AddFeatureX
+```bash
+npm run db:setup -- --dry-run   # chỉ đọc: in 12 collection và giá trị bộ đếm sẽ đặt, không ghi gì
+npm run db:setup -- --execute   # thực hiện
+```
+
+Script (`backend/scripts/setup-database.js`) đọc `MONGODB_URI` từ môi trường (URI phải có tên database) và làm 3 việc:
+1. Tạo đủ 12 collection nếu chưa có (`createCollection`).
+2. Tạo các index khai báo trong model (`createIndexes`). **Không xóa** index đang có.
+3. Đặt bộ đếm cho 11 collection có trường `id` và cho `payment_order_codes`, bằng `id` (hoặc `orderCode`) lớn nhất hiện có, hoặc 0 nếu rỗng. Bộ đếm chỉ tăng, không bao giờ bị hạ.
+
+Chạy lại nhiều lần an toàn, không xóa hay sửa dữ liệu. Nếu gặp `id` hoặc `orderCode` không hợp lệ, script dừng và không ghi bộ đếm nào.
+
+Quy trình cho database mới:
+1. Chạy MongoDB (local hoặc `docker compose up -d mongo`).
+2. Đặt `MONGODB_URI` trong `backend/.env`.
+3. `npm run db:setup -- --dry-run`, xem kết quả, rồi `npm run db:setup -- --execute`.
+4. `npm start`.
+
+Script tự nạp `backend/.env`; biến đã đặt sẵn trong shell được ưu tiên.
+
+Không cần chạy lại sau mỗi lần sửa model nhỏ, nhưng **phải chạy** khi thêm collection hoặc index mới. `scripts/init-commerce-counters.js` là bản cũ, chỉ lo 3 bộ đếm thương mại; dùng `db:setup` thay thế.
+
+---
+
+## 5. Kiểm tra database đã đủ
+
+Dùng `mongosh` hoặc MongoDB Compass:
+
+```js
+use tuyensinh_education
+db.getCollectionNames().sort()
+// phải có đủ 12: announcements, class_enrollments, classes, counters,
+// course_syllabuses, courses, payments, posts, registrations, schedules, teachers, users
+
+db.users.getIndexes()          // email_1 (unique), googleId_1 (unique, partial), id_1 (unique)
+db.payments.getIndexes()       // id_1, orderCode_1, userId_1_createdAt_-1, activeKey_1 (partial)
+db.registrations.getIndexes()  // id_1, paymentId_1 (partial)
+db.class_enrollments.getIndexes() // id_1, classId_1_userId_1 (unique)
+db.posts.getIndexes()          // id_1, slug_1 (unique)
+db.teachers.getIndexes()       // id_1, email_1 (partial), userId_1 (partial)
+```
+
+Lưu ý: collection chỉ xuất hiện sau khi có dữ liệu hoặc sau khi model được nạp và tạo index. Trên Compass, 12 collection có mặt nghĩa là đủ.
+
+---
+
+## 6. Thêm hoặc đổi trường (thay cho "migration")
+
+1. **Thêm trường mới (không bắt buộc)**: sửa file model, không cần làm gì với dữ liệu cũ (tài liệu cũ không có trường đó, Mongoose áp dụng `default` khi đọc).
+2. **Thêm trường bắt buộc hoặc đổi tên/kiểu**: viết script riêng trong `backend/scripts/`, ví dụ:
+
+   ```js
+   // đổi tên trường
+   db.courses.updateMany({}, { $rename: { oldName: 'newName' } })
+   // gán giá trị mặc định cho dữ liệu cũ
+   db.courses.updateMany({ format: { $exists: false } }, { $set: { format: 'online' } })
    ```
-3. **Review code SQL:** Mở file migration vừa sinh ra trong `src/models/migrations/`, kiểm tra cẩn thận:
-   - Kiểu dữ liệu, độ dài, `nullable`, giá trị `default`.
-   - Các khóa ngoại (Foreign Keys), ràng buộc xóa `ON DELETE CASCADE` / `SET NULL`.
-   - Hàm `down()` có thực sự hoàn tác đầy đủ (drop FK trước khi drop table/column).
-4. **Kiểm thử:**
-   ```bash
-   npm test
-   ```
-5. **Commit & Deploy:** Commit file migration cùng các entity tương ứng vào Git.
+
+   Sao lưu trước, chạy thử bằng `countDocuments` với cùng điều kiện, rồi mới chạy ghi.
+3. **Thêm/đổi index**: sửa `schema.index(...)` trong model. Mongoose tạo index mới khi khởi động nhưng **không xóa hoặc sửa index cũ**. Muốn đổi một index đang có, xóa nó thủ công (`db.<collection>.dropIndex('<tên>')`) rồi khởi động lại. Với index unique, kiểm tra dữ liệu không bị trùng trước, nếu không việc tạo index sẽ lỗi.
+4. Cập nhật lại mục 2 của tài liệu này.
 
 ---
 
-## 6. Lưu ý an toàn & Xử lý sự cố MySQL DDL
+## 7. Sao lưu và khôi phục
 
-> [!WARNING]
-> Trong MySQL/MariaDB, hầu hết các câu lệnh DDL (`CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`) gây **implicit commit** ngay lập tức và **KHÔNG THỂ ROLLBACK** bằng database transaction khi gặp lỗi giữa chừng.
+```bash
+# sao lưu
+mongodump --uri "$MONGODB_URI" --out backup-$(date +%F)
 
-### Checklist xử lý sự cố MySQL DDL thất bại một phần:
-1. **Không tự động retry:** Khi một migration bị lỗi giữa chừng (ví dụ: tạo được 3 bảng thì bảng thứ 4 lỗi khóa ngoại), TypeORM sẽ dừng lại và **KHÔNG** ghi nhận migration đó vào bảng `migrations`.
-2. **Kiểm tra trạng thái thực tế:** Dùng `SHOW TABLES;` và `DESCRIBE <table_name>;` để xem chính xác những lệnh nào đã được MySQL áp dụng.
-3. **Phục hồi schema:**
-   - Dùng script sửa lỗi có chủ đích (forward fix) hoặc thủ công hoàn tác các bảng/cột đã tạo dở dang trước khi chạy lại.
-   - Không giả định lệnh `down()` có thể tự dọn dẹp một migration chạy dở.
-   - Nếu ở production: restore lại bản backup chụp trước khi chạy migration là giải pháp an toàn nhất.
-4. **Lệnh `revert`:** Lệnh `migration:revert` sẽ xóa toàn bộ bảng và dữ liệu của migration đó. Chỉ dùng `revert` trên môi trường dev/test hoặc khi migration mới sinh chưa chứa dữ liệu thật.
+# khôi phục
+mongorestore --uri "$MONGODB_URI" --drop backup-YYYY-MM-DD/tuyensinh_education
+```
+
+`--drop` xóa collection hiện có trước khi nạp lại. Chỉ dùng khi chắc chắn đúng database đích.
+Luôn sao lưu trước khi chạy bất kỳ script `updateMany`, `deleteMany` hoặc đổi index nào trên database có dữ liệu thật.

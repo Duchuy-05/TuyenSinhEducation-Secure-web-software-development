@@ -1,7 +1,42 @@
 @import "tailwindcss";
 
+/* Giao diện tối khi <html data-theme="dark">. Không có attribute = sáng. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-display: "Space Grotesk", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", system-ui, sans-serif;
+  --color-brand: #ff5a2a;
+  --color-brand-soft: #ffb199;
+  --color-ink-950: #0f1514;
+  --color-ink-900: #121a19;
+  --color-ink-850: #161f1e;
+
+  --animate-orb-a: orb-a 26s ease-in-out infinite alternate;
+  --animate-orb-b: orb-b 32s ease-in-out infinite alternate;
+  --animate-orb-c: orb-c 38s ease-in-out infinite alternate;
+  --animate-skeleton: skeleton 1.4s linear infinite;
+  --animate-hero-draw: hero-draw 2.4s ease-out;
+  --animate-hero-pulse: hero-pulse 2.4s ease-in-out infinite;
+
+  @keyframes orb-a { to { transform: translate(14vw, 10vw) scale(1.15); } }
+  @keyframes orb-b { to { transform: translate(-12vw, -8vw) scale(1.2); } }
+  @keyframes orb-c { to { transform: translate(-10vw, 8vw) scale(0.85); } }
+  @keyframes skeleton { to { background-position: -200% 0; } }
+  @keyframes hero-draw { from { stroke-dashoffset: 1; } }
+  @keyframes hero-pulse { 50% { transform: scale(1.7); opacity: 0.3; } }
+}
+
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 body, button, input, select, textarea {
@@ -11,3 +46,51 @@ body, button, input, select, textarea {
 .font-mono, code, kbd, samp, pre {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
+
+/* ===== Khu vực giảng viên (.instructor-scope) và các trang khóa học Tailwind cũ (.catalog-scope: danh mục, Scratch): đổi màu khi <html data-theme="dark"> =====
+   Các trang giảng viên dùng màu cố định (bg-white, gray-*, slate-*, #F8FAFC...).
+   Thay vì thêm `dark:` vào từng file, đảo thang màu xám và nền trong phạm vi
+   `.instructor-scope`. Không đảo --color-white để `text-white` vẫn giữ nguyên. */
+[data-theme="dark"] :is(.instructor-scope, .catalog-scope) {
+  color-scheme: dark;
+  --color-gray-50: #1c2726; --color-gray-100: #223130; --color-gray-200: #2f3f3d;
+  --color-gray-300: #455654; --color-gray-400: #7f908e; --color-gray-500: #98a8a6;
+  --color-gray-600: #b4c1bf; --color-gray-700: #cbd5d3; --color-gray-800: #e1e8e6;
+  --color-gray-900: #f1f5f4; --color-gray-950: #fafcfc;
+  --color-slate-50: #1c2726; --color-slate-100: #223130; --color-slate-200: #2f3f3d;
+  --color-slate-300: #455654; --color-slate-400: #7f908e; --color-slate-500: #98a8a6;
+  --color-slate-600: #b4c1bf; --color-slate-700: #cbd5d3; --color-slate-800: #e1e8e6;
+  --color-slate-900: #f1f5f4; --color-slate-950: #fafcfc;
+  background-color: #0f1514;
+  color: #e1e8e6;
+}
+[data-theme="dark"] :is(.instructor-scope, .catalog-scope) :is(.bg-white, .focus\:bg-white:focus) { background-color: #161f1e; }
+[data-theme="dark"] :is(.instructor-scope, .catalog-scope) :is(.bg-\[\#F8FAFC\], .bg-slate-50, .bg-gray-50) { background-color: #0f1514; }
+[data-theme="dark"] :is(.instructor-scope, .catalog-scope) .text-\[\#1F2937\] { color: #f1f5f4; }
+[data-theme="dark"] :is(.instructor-scope, .catalog-scope) :is(.border-\[\#E5E7EB\], .border-gray-100, .border-slate-200) { border-color: rgb(255 255 255 / 0.1); }
+[data-theme="dark"] :is(.instructor-scope, .catalog-scope) :is(input, select, textarea) { color: #e1e8e6; }
+
+/* Nền pastel (xanh, cam, ...) thành nền tối trong suốt cùng tông màu. */
+[data-theme="dark"] :is(.instructor-scope, .catalog-scope) {
+  --color-orange-50: color-mix(in oklab, var(--color-orange-500) 14%, transparent);
+  --color-orange-100: color-mix(in oklab, var(--color-orange-500) 22%, transparent);
+  --color-blue-50: color-mix(in oklab, var(--color-blue-500) 14%, transparent);
+  --color-blue-100: color-mix(in oklab, var(--color-blue-500) 22%, transparent);
+  --color-emerald-50: color-mix(in oklab, var(--color-emerald-500) 14%, transparent);
+  --color-emerald-100: color-mix(in oklab, var(--color-emerald-500) 22%, transparent);
+  --color-amber-50: color-mix(in oklab, var(--color-amber-500) 14%, transparent);
+  --color-amber-100: color-mix(in oklab, var(--color-amber-500) 22%, transparent);
+  --color-yellow-50: color-mix(in oklab, var(--color-yellow-500) 14%, transparent);
+  --color-yellow-100: color-mix(in oklab, var(--color-yellow-500) 22%, transparent);
+  --color-purple-50: color-mix(in oklab, var(--color-purple-500) 14%, transparent);
+  --color-purple-100: color-mix(in oklab, var(--color-purple-500) 22%, transparent);
+  --color-indigo-50: color-mix(in oklab, var(--color-indigo-500) 14%, transparent);
+  --color-indigo-100: color-mix(in oklab, var(--color-indigo-500) 22%, transparent);
+  --color-red-50: color-mix(in oklab, var(--color-red-500) 14%, transparent);
+  --color-red-100: color-mix(in oklab, var(--color-red-500) 22%, transparent);
+  --color-green-50: color-mix(in oklab, var(--color-green-500) 14%, transparent);
+  --color-green-100: color-mix(in oklab, var(--color-green-500) 22%, transparent);
+}
+
+/* Chữ xám xanh cố định của logo ở thanh danh mục khóa học: sáng hơn để đọc được trên nền tối. */
+[data-theme="dark"] .catalog-scope .text-\[\#596275\] { color: #b4c1bf; }

@@ -1,13 +1,17 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const express_1 = require("express");
-const PaymentController_1 = require("../controllers/PaymentController");
-const auth_middleware_1 = require("../middlewares/auth.middleware");
-const checkOrigin_middleware_1 = require("../middlewares/checkOrigin.middleware");
-const validateParam_middleware_1 = require("../middlewares/validateParam.middleware");
-const paymentRouter = (0, express_1.Router)();
-paymentRouter.param('courseId', validateParam_middleware_1.validatePositiveIntegerParam);
-paymentRouter.post('/payments/payos-webhook', PaymentController_1.PaymentController.handlePayOSWebhook);
-paymentRouter.post('/payments/courses/:courseId/create-link', auth_middleware_1.verifyToken, checkOrigin_middleware_1.checkOrigin, PaymentController_1.PaymentController.createCoursePaymentLink);
-paymentRouter.get('/payments/orders/:orderCode', auth_middleware_1.verifyToken, PaymentController_1.PaymentController.getOrderByCode);
-exports.default = paymentRouter;
+const { Router } = require('express');
+const controller = require('../controllers/payment.controller');
+const { verifyToken } = require('../middlewares/auth.middleware');
+const { checkOrigin } = require('../middlewares/checkOrigin.middleware');
+const { parseNumericId } = require('../validators/id.validator');
+
+const router = Router();
+// Kiểm tra courseId trước khi vào controller; lỗi được chuyển cho middleware xử lý lỗi.
+function validateCourseIdParam(req, res, next, value) {
+  try { req.validated = { ...req.validated, courseId: parseNumericId(value) }; next(); }
+  catch (error) { next(error); }
+}
+router.param('courseId', validateCourseIdParam);
+router.post('/payments/payos-webhook', controller.handleWebhook);
+router.post('/payments/courses/:courseId/create-link', verifyToken, checkOrigin, controller.createLink);
+router.get('/payments/orders/:orderCode', verifyToken, controller.getOrder);
+module.exports = router;

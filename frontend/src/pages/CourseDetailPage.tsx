@@ -317,18 +317,18 @@ const CourseDetailPage: React.FC = () => {
                 </div>
             </section>
 
-            <section style={{ padding: '72px 0', background: '#F5F7FA' }}>
+            <section style={{ padding: '72px 0', background: 'var(--d-section)' }}>
                 <div className="container">
                     <div className="course-detail-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(320px, 0.9fr)', gap: '40px', alignItems: 'start' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '34px' }}>
-                            <section style={{ background: 'white', padding: '34px', borderRadius: '24px', boxShadow: 'var(--shadow-sm)', border: '1px solid #E5E7EB' }}>
+                            <section style={{ background: 'var(--d-card)', padding: '34px', borderRadius: '24px', boxShadow: 'var(--shadow-sm)', border: '1px solid var(--d-border)' }}>
                                 <p style={{ color: '#E5664B', fontWeight: 800, textTransform: 'uppercase', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '10px' }}>
                                     Overview
                                 </p>
-                                <h2 style={{ fontSize: '2rem', color: '#1F2937', marginBottom: '10px' }}>
+                                <h2 style={{ fontSize: '2rem', color: 'var(--d-title)', marginBottom: '10px' }}>
                                     Thông tin khóa học
                                 </h2>
-                                <p style={{ color: '#6B7280', lineHeight: 1.75, marginBottom: '28px' }}>
+                                <p style={{ color: 'var(--d-muted)', lineHeight: 1.75, marginBottom: '28px' }}>
                                     Các thông tin cốt lõi giúp học viên và phụ huynh nắm nhanh mục tiêu, hình thức học và nhịp học của khóa.
                                 </p>
 
@@ -342,18 +342,18 @@ const CourseDetailPage: React.FC = () => {
                                                 alignItems: 'flex-start',
                                                 padding: '18px',
                                                 borderRadius: '18px',
-                                                background: '#F9FAFB',
-                                                border: '1px solid #EEF0F3',
+                                                background: 'var(--d-tile)',
+                                                border: '1px solid var(--d-border-soft)',
                                             }}
                                         >
-                                            <div style={{ color: '#E5664B', background: '#FFF1ED', borderRadius: '14px', padding: '10px', display: 'flex' }}>
+                                            <div style={{ color: '#E5664B', background: 'var(--d-chip)', borderRadius: '14px', padding: '10px', display: 'flex' }}>
                                                 {item.icon}
                                             </div>
                                             <div>
-                                                <p style={{ color: '#6B7280', fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '5px' }}>
+                                                <p style={{ color: 'var(--d-muted)', fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '5px' }}>
                                                     {item.label}
                                                 </p>
-                                                <p style={{ color: '#1F2937', fontWeight: 500, lineHeight: 1.35 }}>
+                                                <p style={{ color: 'var(--d-title)', fontWeight: 500, lineHeight: 1.35 }}>
                                                     {item.value}
                                                 </p>
                                             </div>
@@ -363,7 +363,7 @@ const CourseDetailPage: React.FC = () => {
                             </section>
 
                             <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '22px' }}>
-                                <div style={{ background: '#111827', color: 'white', padding: '30px', borderRadius: '24px' }}>
+                                <div style={{ background: 'var(--d-dark-card)', color: 'white', padding: '30px', borderRadius: '24px' }}>
                                     <p style={{ color: '#FCA5A5', fontWeight: 800, textTransform: 'uppercase', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '10px' }}>
                                         Khó khăn thường gặp
                                     </p>
@@ -380,32 +380,32 @@ const CourseDetailPage: React.FC = () => {
                                     </div>
                                 </div>
 
-                                <div style={{ background: 'white', padding: '30px', borderRadius: '24px', border: '1px solid #E5E7EB', boxShadow: 'var(--shadow-sm)' }}>
+                                <div style={{ background: 'var(--d-card)', padding: '30px', borderRadius: '24px', border: '1px solid var(--d-border)', boxShadow: 'var(--shadow-sm)' }}>
                                     <p style={{ color: '#E5664B', fontWeight: 800, textTransform: 'uppercase', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '10px' }}>
                                         Giải pháp từ khóa học
                                     </p>
-                                    <h2 style={{ fontSize: '1.8rem', color: '#1F2937', marginBottom: '22px' }}>Học theo hệ thống, tiến bộ theo từng buổi</h2>
+                                    <h2 style={{ fontSize: '1.8rem', color: 'var(--d-title)', marginBottom: '22px' }}>Học theo hệ thống, tiến bộ theo từng buổi</h2>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                                         {fallbackSolutions.map((item, idx) => (
                                             <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                                                <span style={{ width: '26px', height: '26px', borderRadius: '999px', background: '#ECFDF3', color: '#16A34A', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                <span style={{ width: '26px', height: '26px', borderRadius: '999px', background: 'var(--d-ok-bg)', color: '#16A34A', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                                     <CheckCircle2 size={16} />
                                                 </span>
-                                                <p style={{ lineHeight: 1.65, color: '#4B5563' }}>{item}</p>
+                                                <p style={{ lineHeight: 1.65, color: 'var(--d-text)' }}>{item}</p>
                                             </div>
                                         ))}
                                     </div>
                                 </div>
                             </section>
 
-                            <section style={{ background: 'white', padding: '34px', borderRadius: '24px', boxShadow: 'var(--shadow-sm)', border: '1px solid #E5E7EB' }}>
+                            <section style={{ background: 'var(--d-card)', padding: '34px', borderRadius: '24px', boxShadow: 'var(--shadow-sm)', border: '1px solid var(--d-border)' }}>
                                 <p style={{ color: '#E5664B', fontWeight: 800, textTransform: 'uppercase', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '10px' }}>
                                     Educational Roadmap
                                 </p>
-                                <h2 style={{ fontSize: '2rem', color: '#1F2937', marginBottom: '10px' }}>
+                                <h2 style={{ fontSize: '2rem', color: 'var(--d-title)', marginBottom: '10px' }}>
                                     Lộ trình đào tạo
                                 </h2>
-                                <p style={{ color: '#6B7280', lineHeight: 1.75, marginBottom: '24px' }}>
+                                <p style={{ color: 'var(--d-muted)', lineHeight: 1.75, marginBottom: '24px' }}>
                                     Nội dung được sắp xếp theo thứ tự học để học viên dễ theo dõi mục tiêu của từng buổi.
                                 </p>
 
@@ -444,8 +444,8 @@ const CourseDetailPage: React.FC = () => {
                                                         alignItems: 'start',
                                                         padding: '18px',
                                                         borderRadius: '18px',
-                                                        border: '1px solid #E5E7EB',
-                                                        background: index % 2 === 0 ? '#FFFFFF' : '#FAFAFA',
+                                                        border: '1px solid var(--d-border)',
+                                                        background: index % 2 === 0 ? 'var(--d-card)' : 'var(--d-card-alt)',
                                                     }}
                                                 >
                                                     <div style={{ color: '#E5664B', fontWeight: 900, fontSize: '1.35rem', paddingTop: '2px' }}>
@@ -453,13 +453,13 @@ const CourseDetailPage: React.FC = () => {
                                                     </div>
 
                                                     <div>
-                                                        <h3 style={{ color: '#1F2937', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.45, marginBottom: '8px' }}>
+                                                        <h3 style={{ color: 'var(--d-title)', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.45, marginBottom: '8px' }}>
                                                             {item.title}
                                                         </h3>
 
                                                         {/* 🟢 Trường hợp 1: Nếu description là văn bản mô tả thông thường */}
                                                         {isNormalTextDescription && (
-                                                            <p style={{ color: '#6B7280', lineHeight: 1.6, marginBottom: '8px', fontSize: '0.95rem' }}>
+                                                            <p style={{ color: 'var(--d-muted)', lineHeight: 1.6, marginBottom: '8px', fontSize: '0.95rem' }}>
                                                                 {item.description}
                                                             </p>
                                                         )}
@@ -475,16 +475,16 @@ const CourseDetailPage: React.FC = () => {
                                                                             alignItems: 'center',
                                                                             justifyContent: 'space-between',
                                                                             fontSize: '0.9rem',
-                                                                            color: '#4B5563',
+                                                                            color: 'var(--d-text)',
                                                                             padding: '4px 0',
-                                                                            borderBottom: lessonIdx !== lessons.length - 1 ? '1px dashed #F3F4F6' : 'none'
+                                                                            borderBottom: lessonIdx !== lessons.length - 1 ? '1px dashed var(--d-dashed)' : 'none'
                                                                         }}
                                                                     >
                                                                         <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                            <span style={{ color: '#9CA3AF' }}>•</span> {lesson.title}
+                                                                            <span style={{ color: 'var(--d-faint)' }}>•</span> {lesson.title}
                                                                         </span>
                                                                         {lesson.isPreview && (
-                                                                            <span style={{ fontSize: '0.75rem', background: '#EFF6FF', color: '#2563EB', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
+                                                                            <span style={{ fontSize: '0.75rem', background: 'var(--d-badge-bg)', color: 'var(--d-badge-text)', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
                                                                                 Học thử
                                                                             </span>
                                                                         )}
@@ -493,7 +493,7 @@ const CourseDetailPage: React.FC = () => {
                                                             </div>
                                                         ) : (
                                                             !isNormalTextDescription && (
-                                                                <p style={{ color: '#9CA3AF', fontSize: '0.875rem', fontStyle: 'italic', margin: 0 }}>
+                                                                <p style={{ color: 'var(--d-faint)', fontSize: '0.875rem', fontStyle: 'italic', margin: 0 }}>
                                                                     Chưa có bài học nào trong chương này.
                                                                 </p>
                                                             )
@@ -508,7 +508,7 @@ const CourseDetailPage: React.FC = () => {
                                         })}
                                     </div>
                                 ) : (
-                                    <div style={{ padding: '22px', borderRadius: '18px', background: '#F9FAFB', color: '#6B7280', display: 'flex', gap: '12px', alignItems: 'center' }}>
+                                    <div style={{ padding: '22px', borderRadius: '18px', background: 'var(--d-tile)', color: 'var(--d-muted)', display: 'flex', gap: '12px', alignItems: 'center' }}>
                                         <AlertCircle size={20} color="#E5664B" />
                                         Lộ trình khóa học đang được cập nhật.
                                     </div>
@@ -517,10 +517,10 @@ const CourseDetailPage: React.FC = () => {
                         </div>
 
                         <div className="course-sidebar" id="course-registration">
-                            <div className="registration-box" style={{ background: 'white', padding: '30px', borderRadius: 'var(--radius)', position: 'sticky', top: '100px', boxShadow: 'var(--shadow-lg)' }}>
+                            <div className="registration-box" style={{ background: 'var(--d-card)', padding: '30px', borderRadius: 'var(--radius)', position: 'sticky', top: '100px', boxShadow: 'var(--shadow-lg)' }}>
                                 {course.discountPrice ? (
                                     <div style={{ marginBottom: '8px' }}>
-                                        <p style={{ margin: 0, textDecoration: 'line-through', color: '#9CA3AF', fontSize: '1rem' }}>
+                                        <p style={{ margin: 0, textDecoration: 'line-through', color: 'var(--d-faint)', fontSize: '1rem' }}>
                                             {formatCurrency(Number(course.price || 0))}
                                         </p>
                                         <h3 style={{ fontSize: '1.8rem', color: 'var(--secondary-color)', margin: '4px 0 0' }}>
@@ -554,8 +554,8 @@ const CourseDetailPage: React.FC = () => {
                                 )}
 
                                 {paymentOrder?.qrCode && (
-                                    <div style={{ border: '1px solid #E5E7EB', borderRadius: '14px', padding: '14px', marginBottom: '20px', textAlign: 'center' }}>
-                                        <p style={{ fontSize: '0.85rem', color: '#6B7280', margin: '0 0 10px' }}>
+                                    <div style={{ border: '1px solid var(--d-border)', borderRadius: '14px', padding: '14px', marginBottom: '20px', textAlign: 'center' }}>
+                                        <p style={{ fontSize: '0.85rem', color: 'var(--d-muted)', margin: '0 0 10px' }}>
                                             Quét mã QR để thanh toán
                                         </p>
                                         <img
@@ -563,7 +563,7 @@ const CourseDetailPage: React.FC = () => {
                                             alt="PayOS QR"
                                             style={{ width: '100%', maxWidth: '260px', borderRadius: '10px', marginBottom: '10px' }}
                                         />
-                                        <p style={{ fontSize: '0.8rem', color: '#6B7280', marginBottom: '10px' }}>
+                                        <p style={{ fontSize: '0.8rem', color: 'var(--d-muted)', marginBottom: '10px' }}>
                                             Mã đơn: <strong>{paymentOrder.orderCode}</strong>
                                         </p>
                                         {paymentOrder.checkoutUrl && (
@@ -609,7 +609,7 @@ const CourseDetailPage: React.FC = () => {
                                     </button>
                                 </div>
                                 <p style={{ fontSize: '0.85rem', color: 'var(--text-light)', textAlign: 'center', marginTop: '15px' }}>
-                                    Hoặc liên hệ Hotline: <strong style={{ color: 'var(--primary-color)' }}>1900 5555</strong>
+                                    Hoặc liên hệ Hotline: <strong style={{ color: 'var(--primary-color)' }}>0926008221</strong>
                                 </p>
                             </div>
                         </div>

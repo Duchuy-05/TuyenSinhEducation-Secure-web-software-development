@@ -1,227 +1,150 @@
-# TrangTuyenSinhEdu — Hệ thống Website Tuyển sinh & Quản lý Đào tạo
+# DUC HUY EDUCATION — Website bán khóa học & tuyển sinh
 
-> Nền tảng web full-stack cho trung tâm giáo dục: quảng bá khóa học, tuyển sinh học viên, và quản lý lớp học trực tuyến/offline theo 3 vai trò riêng biệt (Học viên – Giảng viên – Quản trị viên).
+Website cho trung tâm đào tạo: giới thiệu và **bán khóa học online**, nhận **đăng ký tuyển sinh**, và quản lý lớp học cho 3 vai trò **Học viên – Giảng viên – Quản trị viên**.
 
-🔗 Repo: https://github.com/Duchuy-05/TuyenSinhEducation-Secure-web-software-development.git
+Kiến trúc tách đôi: **Frontend** (React SPA) gọi **Backend** (REST API `/api/...`), dữ liệu lưu ở **MongoDB**.
 
----
+## 1. Website làm gì
 
-## 1. Tổng quan
+- **Trang chủ tuyển sinh**: giới thiệu trung tâm, danh sách khóa học nổi bật, đội ngũ giảng viên, liên hệ nhanh, bài viết/tin tức.
+- **Bán khóa học**: xem danh mục và chi tiết khóa học, đăng ký tư vấn, tạo đơn hàng và thanh toán qua **PayOS** (webhook xác nhận thanh toán).
+- **Học viên**: khóa học đã mua, lớp học, lịch học, thông báo, liên hệ giảng viên, lịch sử đơn hàng.
+- **Giảng viên**: tạo khóa học bằng trình soạn kéo-thả (nháp → xuất bản), mở lớp, quản lý học viên, gửi thông báo.
+- **Quản trị viên**: quản lý khóa học, giảng viên, đăng ký tuyển sinh, bài viết, lớp học.
+- **Tài khoản**: đăng ký/đăng nhập, xác minh email bằng OTP, đăng nhập Google, JWT qua cookie.
 
-**DUC HUY EDUCATION** là hệ thống website tuyển sinh kết hợp LMS (Learning Management System) thu nhỏ, được xây dựng theo mô hình **client-server tách biệt (SPA + REST API)**. Dự án mô phỏng đầy đủ vòng đời của một trung tâm đào tạo trực tuyến: từ trang giới thiệu (landing page) thu hút học viên, đến quy trình đăng ký, giảng viên tạo khóa học bằng công cụ kéo-thả, mở lớp, quản lý lịch học, điểm danh và thông báo.
+## 2. Công nghệ
 
-**Điểm nổi bật kỹ thuật:**
-- Kiến trúc **phân lớp rõ ràng** (Router → Controller → Service → Entity) ở backend, dễ bảo trì và mở rộng.
-- **Course Builder dạng kéo-thả (drag & drop)**: giảng viên tự thiết kế nội dung khóa học theo khối (block) mà không cần biết lập trình.
-- **Phân quyền theo vai trò (RBAC)** với 3 luồng giao diện độc lập: Học viên / Giảng viên / Quản trị viên.
-- Xác thực bằng **JWT + Google OAuth2**, xác minh email bằng OTP.
-- Upload & lưu trữ ảnh qua **Cloudinary**.
-
----
-
-## 2. Công nghệ sử dụng
-
-### Backend
-| Thành phần | Công nghệ |
+| | Công nghệ |
 |---|---|
-| Ngôn ngữ | JavaScript (Node.js) |
-| Framework | Express 5 |
-| ORM / Database | TypeORM + MySQL |
-| Xác thực | JWT (jsonwebtoken), Google Auth Library, bcrypt |
-| Upload ảnh | Multer + Cloudinary |
-| Gửi email | Nodemailer (xác minh OTP, thông báo) |
-| Khác | cookie-parser, cors, morgan (logging), uuid |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router 7, Zustand, React Hook Form |
+| Backend | Node.js 22, Express 5, Mongoose (MongoDB), JWT, Helmet, Multer + Cloudinary, Nodemailer |
+| Dịch vụ ngoài | PayOS (thanh toán), Cloudinary (ảnh), Google OAuth, SMTP (email) |
 
-### Frontend
-| Thành phần | Công nghệ |
-|---|---|
-| Ngôn ngữ / Thư viện UI | React 19 + TypeScript |
-| Build tool | Vite |
-| Styling | Tailwind CSS 4 |
-| Routing | React Router DOM 7 |
-| Quản lý state | Zustand |
-| Form | React Hook Form |
-| Kéo-thả (Course Builder) | @hello-pangea/dnd |
-| Soạn thảo nội dung | react-quill-new (rich text editor) |
-| Đăng nhập Google | @react-oauth/google |
-| UI/UX phụ trợ | lucide-react, react-icons, sweetalert2 |
-
----
-
-## 3. Kiến trúc hệ thống
+## 3. Cấu trúc repo
 
 ```
 TrangTuyenSinhEdu/
-├── backend/                      # REST API (Node.js + Express + TypeORM)
-│   └── src/
-│       ├── routers/              # Định nghĩa endpoint theo từng domain
-│       ├── controllers/          # Xử lý request/response
-│       ├── services/             # Business logic
-│       ├── models/entities/      # Entity TypeORM (ánh xạ bảng DB)
-│       ├── middlewares/          # Xác thực JWT, upload file
-│       └── config/               # Cấu hình Cloudinary...
-│
-└── frontend/                     # Ứng dụng React SPA
-    └── src/
-        ├── components/           # Component dùng chung (Navbar, Hero, Footer...)
-        ├── layouts/              # Layout khung theo vai trò (Student/Instructor)
-        ├── pages/
-        │   ├── admin/            # Trang quản trị
-        │   ├── instructor/       # Trang giảng viên + Course Builder
-        │   └── student/          # Trang học viên
-        └── services/             # Gọi API (axios)
+├── backend/              # REST API (Node.js + Express + Mongoose)
+│   ├── src/              # mã nguồn chính
+│   │   ├── config/       # đọc .env, kết nối MongoDB, cấu hình Cloudinary
+│   │   ├── routers/      # khai báo endpoint /api
+│   │   ├── controllers/  # nhận request, trả response
+│   │   ├── services/     # logic nghiệp vụ
+│   │   ├── models/       # schema Mongoose
+│   │   ├── middlewares/  # xác thực, kiểm tra đầu vào, upload, xử lý lỗi
+│   │   ├── validators/   # quy tắc kiểm tra dữ liệu
+│   │   ├── security/     # chặn dữ liệu đầu vào nguy hiểm
+│   │   ├── serializers/  # chọn trường trả về client
+│   │   └── utils/        # hàm tiện ích
+│   ├── scripts/          # script vận hành chạy tay (init-commerce-counters.js, migrate-mysql-to-mongo.js)
+│   ├── tests/            # test tích hợp và test hợp đồng API
+│   ├── Dockerfile
+│   └── package.json
+├── frontend/             # React SPA (Vite + TypeScript)
+│   ├── src/              # mã nguồn chính
+│   │   ├── pages/        # các trang (công khai, admin, instructor, student)
+│   │   ├── components/   # thành phần giao diện dùng lại
+│   │   ├── layouts/      # khung giao diện theo vai trò
+│   │   ├── services/     # gọi API backend
+│   │   ├── content/      # nội dung chữ trang chủ
+│   │   ├── data/         # dữ liệu mẫu
+│   │   ├── utils/        # hàm tiện ích
+│   │   ├── styles/       # CSS
+│   │   └── assets/       # ảnh, biểu tượng
+│   ├── public/           # file tĩnh
+│   ├── Dockerfile
+│   └── package.json
+├── docs/                 # OWASP-2010-AUDIT.md, MIGRATIONS.md, superpowers/ (spec và plan từng tính năng)
+├── docker-compose.yml    # chạy MongoDB + backend + frontend bằng Docker
+├── .env.docker.example   # mẫu biến môi trường cho Docker
+├── skills-lock.json      # khóa phiên bản các skill của Claude Code
+├── LICENSE
+└── README.md
 ```
 
-Frontend giao tiếp với Backend hoàn toàn qua **REST API** (`/api/...`), có cấu hình CORS + cookie credentials để hỗ trợ xác thực bằng cookie/JWT.
+## 4. Biến môi trường
 
-### Các module nghiệp vụ chính (Backend)
-Hệ thống được chia theo domain, mỗi domain có đủ bộ Router – Controller – Service riêng:
+Backend bắt buộc có đủ các biến sau khi khởi động, thiếu một biến là server không chạy:
 
-- **Auth**: đăng ký, đăng nhập, đăng nhập Google, xác minh email OTP
-- **Course** (Khóa học): CRUD khóa học, quy trình tạo bản nháp → kéo thả nội dung → xuất bản
-- **CourseSyllabus**: giáo trình/chương trình học chi tiết
-- **Class** (Lớp học): mở lớp học từ khóa học đã publish
-- **ClassEnrollment**: học viên ghi danh vào lớp
-- **Schedule**: lịch học của từng lớp
-- **Registration**: đăng ký tuyển sinh từ học viên tiềm năng
-- **Teacher / User**: hồ sơ giảng viên, quản lý người dùng
-- **Announcement**: thông báo trong lớp học
-- **Post**: bài viết/tin tức (blog tuyển sinh)
+`ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `MONGODB_URI`
 
----
+Tùy chọn: `FRONTEND_URL`, `GOOGLE_CLIENT_ID`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`.
 
-## 4. Mô tả các chức năng chính
+Frontend dùng `VITE_API_URL` (mặc định `http://localhost:3000`) và `VITE_GOOGLE_CLIENT_ID`.
 
-### 4.1. Trang Landing Page (Trang chủ tuyển sinh)
-Trang chủ được xây dựng dạng **một-trang-cuộn (one-page scroll)**, ghép từ các component độc lập, dễ tuỳ biến thứ tự và nội dung:
+## 5. Chạy bằng Docker
 
-```
-Navbar → Hero → About → CourseAccordion → WhyChooseUs → Teachers → CTA → Footer → FloatingContact
-```
+Yêu cầu: Docker Desktop (hoặc Docker Engine + Compose).
 
-- **Navbar**: menu điều hướng, chuyển trang đăng nhập/đăng ký
-- **Hero**: banner giới thiệu trung tâm, hình ảnh nổi bật
-- **About**: giới thiệu về trung tâm/chương trình đào tạo
-- **CourseAccordion**: danh sách khóa học nổi bật dạng accordion (mở rộng/thu gọn), lấy dữ liệu từ API `course`
-- **WhyChooseUs**: lý do chọn trung tâm (điểm khác biệt, cam kết đầu ra...)
-- **Teachers**: giới thiệu đội ngũ giảng viên
-- **CTA (Call To Action)**: kêu gọi đăng ký/tư vấn
-- **Footer**: thông tin liên hệ, mạng xã hội
-- **FloatingContact**: nút liên hệ nhanh nổi (Zalo, Facebook, Hotline)
-
-Landing page có route riêng cho từng khóa học đặc thù (VD: `/khoa-hoc/scratch-tu-duy`) và route động cho các khóa học còn lại (`/khoa-hoc/:id`), phục vụ SEO và tối ưu trải nghiệm quảng cáo/marketing.
-
-### 4.2. Chức năng Tạo khóa học (Course Builder — dành cho Giảng viên)
-Đây là tính năng kỹ thuật nổi bật nhất của hệ thống, mô phỏng quy trình soạn khóa học kiểu kéo-thả tương tự các nền tảng LMS thương mại:
-
-**Quy trình 3 bước:**
-- **Khởi tạo bản nháp (Draft)** — Giảng viên đặt tên khóa học, hệ thống tự tạo `courseGroupId` để nhóm các phiên bản (nháp/đã xuất bản) của cùng một khóa học.
-- **Soạn nội dung bằng kéo-thả** — Giao diện `CourseEditorPage` cho phép giảng viên xây dựng cấu trúc khóa học theo khối nội dung (block) — văn bản, bài giảng, video... — kéo-thả sắp xếp thứ tự bằng thư viện `@hello-pangea/dnd`. Toàn bộ cấu trúc được lưu dưới dạng JSON (`courseData`, `blocks`) và tự động lưu tiến độ (`updateDraft`) trong lúc chỉnh sửa.
-- **Xuất bản (Publish)** — Khi hoàn tất, giảng viên xuất bản để chuyển trạng thái khóa học từ `draft` → `published`, hiển thị công khai trên landing page cho học viên đăng ký.
-
-**Thông tin khóa học quản lý được:** tên, mô tả ngắn, đối tượng học, ảnh đại diện (upload qua Cloudinary), thời lượng, số buổi học, tần suất học, hình thức (`online` / `offline` / `hybrid`), sĩ số lớp, giá và giá khuyến mãi.
-
-Ngoài Course Builder, giảng viên còn có trang **Danh sách khóa học của tôi** (`InstructorCoursesPage`) và trang **quản lý học viên/lớp học** riêng.
-
-### 4.3. Chức năng Lớp học (Class Management)
-Sau khi khóa học được xuất bản, giảng viên/quản trị viên mở **lớp học cụ thể** gắn với khóa học đó:
-
-- **Tạo lớp học** (`InstructorCreateClassPage`): đặt tên lớp, ngày khai giảng/kết thúc, sĩ số tối đa, gắn với khóa học và giảng viên phụ trách.
-- **Trạng thái lớp**: `upcoming` (sắp khai giảng) → `ongoing` (đang học) → `completed` (đã kết thúc).
-- **Lịch học (Schedule)**: mỗi lớp có thời khóa biểu riêng, học viên xem lịch học tại `StudentSchedulePage`.
-- **Ghi danh (ClassEnrollment)**: học viên đăng ký/được xếp vào lớp; quản trị viên quản lý danh sách học viên theo lớp tại `AdminClassStudents`.
-- **Thông báo lớp học (Announcement)**: giảng viên gửi thông báo đến học viên trong lớp; học viên xem tại `StudentAnnouncementsPage`.
-- **Trao đổi với giảng viên**: học viên có thể liên hệ trực tiếp giảng viên phụ trách lớp (`StudentContactInstructor`).
-
-### 4.4. Các nhóm chức năng khác theo vai trò
-
-**Học viên (Student):**
-- Xem khóa học đã đăng ký (`MyCoursesPage`), lịch sử đăng ký/đơn hàng (`StudentOrdersCourses`)
-- Xem lớp học, lịch học, thông báo, cài đặt tài khoản cá nhân
-
-**Giảng viên (Instructor):**
-- Dashboard tổng quan số liệu khóa học/lớp học
-- Quản lý khóa học (tạo/soạn/xuất bản), quản lý lớp học, quản lý học viên trong lớp
-
-**Quản trị viên (Admin):**
-- Quản lý toàn bộ khóa học, giảng viên, học viên đăng ký tuyển sinh
-- Quản lý bài viết/tin tức (CreatePost/EditPost) phục vụ marketing SEO
-- Quản lý danh sách lớp học & học viên theo lớp
-
-Toàn bộ các khu vực trên đều được bảo vệ bởi **ProtectedRoute** (kiểm tra vai trò người dùng trước khi cho truy cập), đảm bảo học viên, giảng viên và quản trị viên chỉ thấy đúng phần chức năng của mình.
-
----
-
-## 5. Cài đặt & chạy dự án
-
-Dự án có thể chạy theo **2 cách**: cài đặt trực tiếp trên máy hoặc sử dụng Docker.
-
-### 5.1. Cách 1 — Cài đặt trực tiếp trên máy
-
-#### Yêu cầu
-- Node.js >= 22
-- MySQL Server
-
-#### Backend
-```bash
-cd backend
-npm install
-# Tạo backend/.env với MYSQL_URL, ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET và các biến dịch vụ cần thiết
-npm start
-```
-
-#### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Mặc định frontend chạy tại `http://localhost:5173`, backend kết nối CORS cho phép origin này.
-
-### 5.2. Cách 2 — Chạy bằng Docker
-
-#### Yêu cầu
-- Đã cài đặt và khởi động Docker Desktop (Windows/macOS) hoặc Docker Engine + Docker Compose (Linux).
-- Đã tải mã nguồn repository về máy.
-
-#### Các bước thực hiện
-
-1. Sao chép file `.env.docker.example` thành `.env` tại thư mục gốc của repository.
-2. Điền các giá trị `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET` và ba biến `PAYOS` trong file `.env`. Backend hiện kiểm tra đủ cả 5 biến này khi khởi động.
-3. Sao chép `backend/Dockerfile` và `frontend/Dockerfile` vào các thư mục `backend/` và `frontend/` tương ứng. Đặt `docker-compose.yml` và `.dockerignore` tại thư mục gốc repository.
-4. Mở terminal tại thư mục gốc repository và chạy:
+1. Tạo file `.env` ở thư mục gốc repo với **tối thiểu** các biến sau (compose dừng nếu thiếu hai secret đầu):
+   ```env
+   ACCESS_TOKEN_SECRET=chuoi-ngau-nhien-dai-1
+   REFRESH_TOKEN_SECRET=chuoi-ngau-nhien-dai-2
+   PAYOS_CLIENT_ID=...
+   PAYOS_API_KEY=...
+   PAYOS_CHECKSUM_KEY=...
+   CLOUDINARY_CLOUD_NAME=...
+   CLOUDINARY_API_KEY=...
+   CLOUDINARY_API_SECRET=...
+   # tùy chọn: GOOGLE_CLIENT_ID, EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS
+   ```
+   Compose để trống các biến PayOS/Cloudinary nếu bạn không khai báo, nhưng backend sẽ từ chối khởi động với giá trị trống, nên cần điền (có thể dùng giá trị thử nghiệm).
+2. Chạy:
    ```bash
    docker compose up --build
    ```
-5. Mở các địa chỉ:
-   - Frontend: `http://localhost:5173`
-   - Backend: `http://localhost:3000`
-   - MySQL từ máy host: `localhost:3307` (trong mạng Docker, backend kết nối tới `mysql:3306`).
+3. Mở:
+   - Frontend: http://localhost:5173
+   - Backend API: http://localhost:3000
+   - MongoDB từ máy host: `127.0.0.1:27018` (trong mạng Docker: `mongo:27017`)
 
-#### Dừng ứng dụng và dữ liệu database
+MongoDB chạy dạng replica set `rs0` (bắt buộc vì backend dùng transaction); compose tự khởi tạo.
 
-- Nhấn `Ctrl+C` để dừng tiến trình đang chạy, sau đó chạy:
-  ```bash
-  docker compose down
-  ```
-- Chạy `docker compose down` sẽ giữ lại dữ liệu database.
-- **Cảnh báo:** Chạy `docker compose down -v` sẽ xóa volume và **xóa dữ liệu database**.
+Dừng: `docker compose down` (giữ dữ liệu). `docker compose down -v` sẽ **xóa volume và toàn bộ dữ liệu database**.
 
-#### Lưu ý khi sử dụng Docker
+Đây là cấu hình phát triển (Vite dev server), chưa phải cấu hình production.
 
-- Đây là cấu hình dành cho môi trường phát triển, sử dụng Vite và Node.js; chưa phải cấu hình triển khai production.
-- Backend kết nối database qua `MYSQL_URL`, tương ứng với `backend/src/models/DataSource.js`.
-- Container frontend nhận biến `VITE_API_URL`, nhưng Vite chỉ sử dụng biến này nếu mã nguồn frontend đọc `import.meta.env.VITE_API_URL`. Nếu địa chỉ API đang được ghi cố định trong mã nguồn, hãy cập nhật base URL API của frontend thành `http://localhost:3000`.
-- Nếu ứng dụng sử dụng thêm biến môi trường khác, hãy bổ sung chúng vào `docker-compose.yml` khi cần. Không commit thông tin xác thực thật lên Git.
-- Backend dùng migration thay cho tự động đồng bộ schema; xem [hướng dẫn migration](docs/MIGRATIONS.md).
+## 6. Chạy trực tiếp (không Docker)
 
----
+Yêu cầu: Node.js 22 và một MongoDB **chạy dạng replica set** (transaction không hoạt động trên MongoDB đơn lẻ).
 
-## 6. Định hướng phát triển
-- Hoàn thành báo cáo
-- Hoàn thiện thanh toán trực tuyến cho học viên
-- Bổ sung hệ thống chấm bài/kiểm tra trong lớp học
-- Tối ưu SEO cho landing page và trang khóa học
-- Thống kê báo cáo cho quản trị viên (doanh thu, tỉ lệ chuyển đổi tuyển sinh)
-- Tích hợp các cách bảo mật cho trang Web
+**Bước 1 — MongoDB replica set** (bỏ qua nếu đã có, ví dụ MongoDB Atlas):
+```bash
+mongod --replSet rs0 --dbpath <thu-muc-du-lieu>
+# lần đầu, ở cửa sổ khác:
+mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+```
+
+**Bước 2 — Backend:**
+```bash
+cd backend
+npm i
+cp .env.example .env     # rồi điền đủ các biến ở mục 4
+# MONGODB_URI ví dụ: mongodb://localhost:27017/tuyensinh_education?replicaSet=rs0
+npm run dev              # hoặc: npm start   → http://localhost:3000
+```
+
+**Bước 3 — Frontend** (cửa sổ terminal khác):
+```bash
+cd frontend
+npm i
+cp .env.example .env     # chỉnh VITE_API_URL, VITE_GOOGLE_CLIENT_ID nếu cần
+npm run dev              # → http://localhost:5173
+```
+
+Backend chấp nhận origin trong `FRONTEND_URL`; đặt `FRONTEND_URL=http://localhost:5173` khi chạy cục bộ.
+
+## 7. Kiểm thử
+
+```bash
+cd backend  && npm test        # node --test
+cd frontend && npm run test:run
+```
+
+## 8. Tài liệu thêm
+
+- [docs/OWASP-2010-AUDIT.md](docs/OWASP-2010-AUDIT.md) — rà soát bảo mật theo OWASP.
+- [docs/superpowers/](docs/superpowers) — spec và kế hoạch triển khai từng tính năng.
+- [docs/MIGRATIONS.md](docs/MIGRATIONS.md) — **lưu ý:** tài liệu này mô tả TypeORM/MySQL cũ, backend hiện đã chuyển sang MongoDB.
+

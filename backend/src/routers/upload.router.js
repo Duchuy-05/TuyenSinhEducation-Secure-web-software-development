@@ -1,11 +1,27 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const express_1 = require("express");
-const upload_middleware_1 = require("../middlewares/upload.middleware");
-const auth_middleware_1 = require("../middlewares/auth.middleware"); // middleware xác thực đã có sẵn trong dự án
-const handleUploadError_middleware_1 = require("../middlewares/handleUploadError.middleware");
-const UploadController_1 = require("../controllers/UploadController");
-const router = (0, express_1.Router)();
-router.post('/upload/avatar', auth_middleware_1.verifyToken, upload_middleware_1.uploadAvatar.single('image'), handleUploadError_middleware_1.handleUploadError, UploadController_1.UploadController.uploadAvatar);
-router.post('/upload/course-image', auth_middleware_1.verifyToken, upload_middleware_1.uploadCourseImage.single('image'), handleUploadError_middleware_1.handleUploadError, UploadController_1.UploadController.uploadCourseImage);
-exports.default = router;
+const { Router } = require('express');
+const { uploadAvatar, uploadCourseImage } = require('../middlewares/upload.middleware');
+const { verifyToken } = require('../middlewares/auth.middleware');
+const { handleUploadError } = require('../middlewares/handleUploadError.middleware');
+const uploadController = require('../controllers/upload.controller');
+
+const router = Router();
+
+// Upload ảnh đại diện: xác thực -> nhận file 'image' -> xử lý lỗi upload -> controller
+router.post(
+  '/upload/avatar',
+  verifyToken,
+  uploadAvatar.single('image'),
+  handleUploadError,
+  uploadController.uploadAvatar,
+);
+
+// Upload ảnh bìa khóa học: cùng luồng như avatar nhưng dùng cấu hình lưu trữ riêng
+router.post(
+  '/upload/course-image',
+  verifyToken,
+  uploadCourseImage.single('image'),
+  handleUploadError,
+  uploadController.uploadCourseImage,
+);
+
+module.exports = router;

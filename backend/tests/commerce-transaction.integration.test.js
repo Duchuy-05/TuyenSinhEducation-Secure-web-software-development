@@ -1,0 +1,67 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const mongoose = require('mongoose');
+const { requireIsolatedDatabase } = require('./commerce-test-db');
+
+const uri = process.env.COMMERCE_MONGODB_URI;
+test('verified payment transaction is atomic, idempotent and repairs missing registration', { skip: uri ? false : 'COMMERCE_MONGODB_URI is not configured' }, async () => {
+  await mongoose.connect(requireIsolatedDatabase(uri), { serverSelectionTimeoutMS: 5000 });
+  const Payment = require('../src/models/payment.model');
+  const Registration = require('../src/models/registration.model');
+  const User = require('../src/models/user.model');
+  const Counter = require('../src/models/counter.model');
+  const { initializeCounter } = require('../src/services/id.service');
+  const base = Date.now();
+  const paymentId = base;
+  const userId = base + 1;
+  const orderCode = String(base + 2);
+  try {
+    const hello = await mongoose.connection.db.admin().command({ hello: 1 });
+    assert.ok(hello.setName, 'Commerce tests require MongoDB replica set');
+    await Promise.all([Payment.init(), Registration.init(), User.init(), Counter.init()]);
+    await initializeCounter('registrations', base + 100);
+    await User.create({ id: userId, fullName: 'Test User', email: `${base}@test.invalid` });
+    await Payment.create({ id: paymentId, orderCode, userId, courseId: base + 3, amount: 10000 });
+    const { handlePayOSWebhook } = require('../src/services/payment-webhook.service');
+    const event = { orderCode: Number(orderCode), amount: 10000, code: '00', reference: 'test-reference' };
+    const { PayOS } = require('@payos/node');
+    const verifier = new PayOS({ clientId: 'test', apiKey: 'test', checksumKey: 'checksum-for-test' });
+    const signed = { data: event, signature: await verifier.crypto.createSignatureFromObj(event, 'checksum-for-test') };
+    await assert.rejects(handlePayOSWebhook({ ...signed, signature: 'invalid' }, verifier));
+    assert.equal((await Payment.findOne({ id: paymentId })).status, 'pending');
+    await Promise.all([handlePayOSWebhook(signed, verifier), handlePayOSWebhook(signed, verifier)]);
+    assert.equal((await Payment.findOne({ id: paymentId })).status, 'paid');
+    assert.equal(await Registration.countDocuments({ paymentId }), 1);
+    assert.equal((await Registration.findOne({ paymentId })).contactPhone, '');
+    await Registration.deleteOne({ paymentId });
+    await assert.rejects(handlePayOSWebhook({}, { webhooks: { verify: async () => ({ ...event, code: '01' }) } }), error => error.status === 409);
+    assert.equal(await Registration.countDocuments({ paymentId }), 0);
+    await handlePayOSWebhook(signed, verifier);
+    assert.equal(await Registration.countDocuments({ paymentId }), 1);
+    await handlePayOSWebhook({}, { webhooks: { verify: async () => ({ ...event, code: '01' }) } });
+    assert.equal((await Payment.findOne({ id: paymentId })).status, 'paid');
+    await assert.rejects(handlePayOSWebhook({}, { webhooks: { verify: async () => ({ ...event, amount: 9999 }) } }));
+    await assert.rejects(handlePayOSWebhook({}, { webhooks: { verify: async () => { throw new Error('invalid signature'); } } }));
+    await Payment.create({ id: paymentId + 5, orderCode: String(base + 6), userId: base + 7, courseId: base + 3, amount: 10000 });
+    await assert.rejects(handlePayOSWebhook({}, { webhooks: { verify: async () => ({ ...event, orderCode: base + 6 }) } }));
+    assert.equal((await Payment.findOne({ id: paymentId + 5 })).status, 'pending');
+    const legacyPaymentId = base + 10, legacyRegistrationId = base + 11;
+    await Payment.create({ id: legacyPaymentId, orderCode: String(base + 12), userId, courseId: base + 3, amount: 10000, status: 'paid', legacyImported: true });
+    await Registration.create({ id: legacyRegistrationId, userId, courseId: base + 3, status: 'confirmed', contactName: 'Legacy', contactEmail: 'legacy@test.invalid', contactPhone: '' });
+    const legacyEvent = { ...event, orderCode: base + 12 };
+    await assert.rejects(handlePayOSWebhook({}, { webhooks: { verify: async () => ({ ...legacyEvent, code: '01' }) } }), error => error.status === 409);
+    await assert.rejects(handlePayOSWebhook({}, { webhooks: { verify: async () => legacyEvent } }), error => error.status === 409);
+    assert.equal(await Registration.countDocuments({ userId, courseId: base + 3 }), 2);
+    const { associateLegacyRegistration } = require('../src/services/payment-webhook.service');
+    const provider = { paymentRequests: { get: async orderCode => ({ orderCode, amount: 10000, amountPaid: 10000, status: 'PAID' }) } };
+    await assert.rejects(associateLegacyRegistration(legacyPaymentId, legacyRegistrationId, { role: 'student' }, { payos: provider }), error => error.status === 403);
+    await associateLegacyRegistration(legacyPaymentId, legacyRegistrationId, { role: 'admin' }, { payos: provider });
+    await handlePayOSWebhook({}, { webhooks: { verify: async () => legacyEvent } });
+    assert.equal(await Registration.countDocuments({ paymentId: legacyPaymentId }), 1);
+  } finally {
+    await Registration.deleteMany({ $or: [{ paymentId: { $in: [paymentId, paymentId + 5, base + 10] } }, { id: base + 11 }] });
+    await Payment.deleteMany({ id: { $in: [paymentId, paymentId + 5, base + 10] } });
+    await User.deleteOne({ id: userId });
+    await mongoose.disconnect();
+  }
+});

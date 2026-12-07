@@ -10,6 +10,25 @@
       content="Khám phá các khóa học công nghệ thực hành và lộ trình học phù hợp tại Đức Huy Education."
     />
     <title>Khóa học công nghệ thực hành | Đức Huy Education</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap"
+    />
+    <!-- Áp dụng theme trước khi vẽ trang để không bị nháy màu.
+         Chỉ các trang hỗ trợ nền tối dùng theme đã lưu (mặc định: tối); các trang khác luôn nền sáng.
+         Điều kiện này phải khớp supportsDarkTheme trong src/hooks/useTheme.ts -->
+    <script>
+      try {
+        var t = localStorage.getItem('theme');
+        var p = location.pathname;
+        var darkCapable = p === '/' || p === '/my-class/create' || p === '/lien-he' || p === '/danh-muc-khoa-hoc' || /^\/(instructor|khoa-hoc)(\/|$)/.test(p);
+        var theme = darkCapable ? (t === 'light' || t === 'dark' ? t : 'dark') : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = theme;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

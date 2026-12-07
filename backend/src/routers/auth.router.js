@@ -1,18 +1,25 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const express_1 = require("express");
-const AuthControllers_1 = require("../controllers/AuthControllers");
-const authRouter = (0, express_1.Router)();
+const { Router } = require('express');
+const authController = require('../controllers/auth.controller');
+const { rateLimit } = require('../middlewares/rate-limit.middleware');
+
+const authRouter = Router();
+
 // Đăng ký tài khoản
-authRouter.post("/register", AuthControllers_1.AuthController.register);
+authRouter.post('/register', rateLimit(10), authController.register);
+
 // Đăng nhập
-authRouter.post("/login", AuthControllers_1.AuthController.login);
-// Làm mới token
-authRouter.get('/refresh', AuthControllers_1.AuthController.refreshToken);
-// Xác thực email
-authRouter.post("/verify-otp", AuthControllers_1.AuthController.verifyOtp);
+authRouter.post('/login', rateLimit(10), authController.login);
+
+// Làm mới access token bằng refresh token trong cookie
+authRouter.get('/refresh', rateLimit(30), authController.refreshToken);
+
+// Xác thực OTP qua email
+authRouter.post('/verify-otp', rateLimit(10), authController.verifyOtp);
+
 // Đăng nhập bằng Google
-authRouter.post("/google", AuthControllers_1.AuthController.googleLogin);
+authRouter.post('/google', rateLimit(10), authController.googleLogin);
+
 // Đăng xuất
-authRouter.post("/logout", AuthControllers_1.AuthController.logout);
+authRouter.post('/logout', authController.logout);
+
 module.exports = authRouter;

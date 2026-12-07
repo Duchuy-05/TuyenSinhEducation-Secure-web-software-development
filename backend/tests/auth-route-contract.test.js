@@ -22,7 +22,7 @@ function loadRouter(name) {
     if (request.endsWith('/upload.middleware')) return { uploadAvatar: { single: () => (req, res, next) => next() } };
     return original.call(this, request, parent, ...rest);
   };
-  try { return require(routerPath(name)).default; } finally { Module._load = original; }
+  try { return require(routerPath(name)); } finally { Module._load = original; }
 }
 
 test('converted routers retain the original route methods and paths', () => {

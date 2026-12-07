@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { BookOpen, Loader2, Search } from 'lucide-react';
+import { BookOpen, Loader2, Search, SlidersHorizontal } from 'lucide-react';
 
 import { Course } from '../../services/course.api';
-import { CatalogNavbar } from './CatalogNavbar';
 import { CatalogSidebar } from './CatalogSidebar';
 import { CourseCard } from './CourseCard';
 import { courseApi } from '../../services/course.api';
@@ -13,8 +11,6 @@ import { filterCourses } from '../../utils/search.util';
 import FloatingContact from '../../components/FloatingContact';
 
 const CourseCatalogPage: React.FC = () => {
-    const navigate = useNavigate();
-    const [user, setUser] = useState<any>(null);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
@@ -22,14 +18,9 @@ const CourseCatalogPage: React.FC = () => {
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [isCategoryHovered, setIsCategoryHovered] = useState<boolean>(false);
-    const [activeHoverCategory, setActiveHoverCategory] = useState<string | null>(null);
     const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('user');
-        if (storedUser) setUser(JSON.parse(storedUser));
-
         const fetchCourses = async () => {
             try {
                 setIsLoading(true);
@@ -44,12 +35,6 @@ const CourseCatalogPage: React.FC = () => {
         };
         fetchCourses();
     }, []);
-
-    const handleLogout = () => {
-        localStorage.removeItem('user');
-        setUser(null);
-        navigate('/login');
-    };
 
     const coursesByCategory = useMemo(() => {
         return courses.reduce((acc, course) => {
@@ -66,23 +51,7 @@ const CourseCatalogPage: React.FC = () => {
         <div className='wapper'>
             <Navbar />
 
-            <div className="min-h-screen bg-gray-50 text-gray-800 font-sans relative">
-                <div className={`fixed inset-0 bg-black/40 z-40 transition-opacity duration-300 pointer-events-none ${isCategoryHovered ? 'opacity-100' : 'opacity-0'}`} />
-
-                <CatalogNavbar
-                    user={user}
-                    searchQuery={searchQuery}
-                    setSearchQuery={setSearchQuery}
-                    handleLogout={handleLogout}
-                    coursesByCategory={coursesByCategory}
-                    setSelectedCategory={setSelectedCategory}
-                    isCategoryHovered={isCategoryHovered}
-                    setIsCategoryHovered={setIsCategoryHovered}
-                    activeHoverCategory={activeHoverCategory}
-                    setActiveHoverCategory={setActiveHoverCategory}
-                    onToggleMobileSidebar={() => setIsMobileSidebarOpen(true)}
-                />
-
+            <div className="catalog-scope min-h-screen bg-gray-50 pt-16 text-gray-800 font-sans relative">
                 <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
                     {/* KHU VỰC THANH TÌM KIẾM Ở TRÊN CÙNG BÊN PHẢI */}
@@ -106,7 +75,15 @@ const CourseCatalogPage: React.FC = () => {
                                     <p className="text-xs text-gray-400 mt-0.5">Học tập bài bản, đột phá tư duy cùng Đức Huy Education.</p>
 
                                 </div>
-                                <div className="flex justify-end w-full mb-6">
+                                <div className="flex justify-end items-center gap-2 w-full mb-6">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsMobileSidebarOpen(true)}
+                                        className="lg:hidden p-2 border border-gray-300 rounded-full bg-white text-gray-600 cursor-pointer"
+                                        aria-label="Danh mục khóa học"
+                                    >
+                                        <SlidersHorizontal className="w-4 h-4" />
+                                    </button>
                                     <div className="relative w-full sm:w-64 md:w-80">
                                         <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
                                             <Search className="w-4 h-4 text-gray-400" />

@@ -1,22 +1,48 @@
 services:
-  mysql:
-    image: mysql:8.4
-    container_name: tuyensinh-mysql
+  mongo:
+    image: mongo:7.0
+    # Keyfile được copy vào /tmp rồi cấp quyền 400 cho user mongodb, vì file bind mount trên Windows không giữ quyền đúng.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        cp /run/secrets/mongo-keyfile /tmp/mongo-keyfile &&
+        chown mongodb:mongodb /tmp/mongo-keyfile &&
+        chmod 400 /tmp/mongo-keyfile &&
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /tmp/mongo-keyfile
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_root_password}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-tuyensinh}
-      MYSQL_USER: ${MYSQL_USER:-tuyensinh_app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_app_password}
+      # Tài khoản root chỉ dùng cho service mongo-init, lấy từ .env ở thư mục gốc.
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Thiếu MONGO_ROOT_USERNAME trong .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Thiếu MONGO_ROOT_PASSWORD trong .env}
     ports:
-      - "3307:3306"
+      - "127.0.0.1:27018:27017"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - mongo_data_auth:/data/db
+      - ./docker/mongo/mongo-keyfile:/run/secrets/mongo-keyfile:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
+
+  # Service chạy một lần: khởi tạo replica set rs0 và tạo user web_security cho backend.
+  mongo-init:
+    image: mongo:7.0
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Thiếu MONGO_APP_PASSWORD trong .env}
+      MONGO_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Thiếu MONGO_ROOT_USERNAME trong .env}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Thiếu MONGO_ROOT_PASSWORD trong .env}
+    volumes:
+      - ./docker/mongo/init-app-user.js:/init/init-app-user.js:ro
+    command:
+      - sh
+      - -c
+      - mongosh --quiet "mongodb://mongo:27017/admin?directConnection=true" --username "$$MONGO_ROOT_USERNAME" --password "$$MONGO_ROOT_PASSWORD" --authenticationDatabase admin --file /init/init-app-user.js
 
   backend:
     build:
@@ -25,15 +51,17 @@ services:
     container_name: tuyensinh-backend
     restart: unless-stopped
     depends_on:
-      mysql:
-        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: development
       PORT: 3000
       FRONTEND_URL: http://localhost:5173
-      MYSQL_URL: mysql://${MYSQL_USER:-tuyensinh_app}:${MYSQL_PASSWORD:-change_app_password}@mysql:3306/${MYSQL_DATABASE:-tuyensinh}
-      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-replace_with_long_random_access_secret}
-      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:-replace_with_long_random_refresh_secret}
+      # Backend kết nối tới service mongo trong mạng Docker bằng user web_security (mật khẩu lấy từ .env).
+      MONGODB_URI: mongodb://web_security:${MONGO_APP_PASSWORD:?Thiếu MONGO_APP_PASSWORD trong .env}@mongo:27017/tuyensinh_education?replicaSet=rs0&authSource=tuyensinh_education
+      # Bắt buộc phải có trong .env ở thư mục gốc; compose sẽ dừng nếu thiếu, không dùng giá trị mặc định.
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?Thiếu ACCESS_TOKEN_SECRET trong .env}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?Thiếu REFRESH_TOKEN_SECRET trong .env}
       PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
       PAYOS_API_KEY: ${PAYOS_API_KEY:-}
       PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
@@ -63,4 +91,5 @@ services:
       - "5173:5173"
 
 volumes:
-  mysql_data:
+  # Volume mới cho Mongo có xác thực; volume cũ mongo_data không bị xóa.
+  mongo_data_auth:

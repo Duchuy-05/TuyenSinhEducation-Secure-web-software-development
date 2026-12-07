@@ -56,9 +56,9 @@ const ContactPage: React.FC = () => {
             <Navbar />
 
             {/* Banner Liên hệ */}
-            <section className="course-banner" style={{ background: 'var(--primary-color)', color: 'black', paddingTop: '150px', paddingBottom: '60px' }}>
+            <section className="course-banner" style={{ background: 'var(--primary-color)', color: 'var(--color-ink)', paddingTop: '150px', paddingBottom: '60px' }}>
                 <div className="container" style={{ textAlign: 'center' }}>
-                    <h1 style={{ fontSize: '3rem', margin: '20px 0' }}>Liên hệ với EduPro</h1>
+                    <h1 style={{ fontSize: '3rem', margin: '20px 0' }}>Liên hệ với Duc Huy Education</h1>
                     <p style={{ fontSize: '1.2rem', maxWidth: '800px', margin: '0 auto', opacity: 0.9 }}>
                         Chúng tôi luôn sẵn sàng lắng nghe và giải đáp mọi thắc mắc của bạn về các khóa học lập trình.
                     </p>
@@ -146,7 +146,7 @@ const ContactPage: React.FC = () => {
                                 </div>
                                 <div className="info-item">
                                     <strong><Phone size={13} /> Hotline hỗ trợ:</strong>
-                                    <p className="highlight-text">1900 5555 - 0926008221</p>
+                                    <p className="highlight-text">0926008221</p>
                                 </div>
                                 <div className="info-item">
                                     <strong><Mail size={13} /> Email:</strong>
