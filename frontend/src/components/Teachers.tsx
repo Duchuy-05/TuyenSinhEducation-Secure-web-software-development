@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react'; // Import icon nút bấm
 import { teacherApi } from '../services/teacher.api';
 import type { Teacher } from '../services/teacher.api';
-import fallbackImage from '../assets/course-fallback.svg';
 
 const Teachers: React.FC = () => {
     const [teachers, setTeachers] = useState<Teacher[]>([]);
@@ -64,7 +63,7 @@ const Teachers: React.FC = () => {
                     </button>
 
                     {/* Khung hiển thị ẩn phần bị tràn */}
-                    
+
                     <div className="slider-viewport">
                         {/* Thanh trượt dài chứa tất cả giảng viên */}
                         <div
@@ -75,7 +74,7 @@ const Teachers: React.FC = () => {
                                 <div className="slider-slide" key={teacher.id}>
                                     <div className="card">
                                         <img
-                                            src={teacher.avatarUrl || fallbackImage}
+                                            src={teacher.avatarUrl}
                                             alt={teacher.fullName}
                                             className="card-avatar"
                                         />
