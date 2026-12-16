@@ -384,7 +384,7 @@ const AdminCourses: React.FC = () => {
                                             <label className="block text-sm font-semibold text-slate-700 mb-2">Trạng thái</label>
                                             <select className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" value={formData.status} onChange={e => setFormData((prev: any) => ({ ...prev, status: e.target.value }))}>
                                                 <option value="published">Hiển thị (Published)</option>
-                                                <option value="hidden">Đang ẩn (Hidden)</option>
+                                                <option value="draft">Bản nháp (Draft)</option>
                                             </select>
                                         </div>
                                     </div>

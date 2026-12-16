@@ -131,6 +131,20 @@ function validateCourseCreate(input) {
   return result;
 }
 
+// Chỉ dùng cho route admin: cho phép admin chọn trạng thái draft/published. Route giáo viên vẫn bỏ qua status.
+function withAdminStatus(validate) {
+  return input => {
+    const result = validate(input);
+    if (input.status !== undefined) {
+      if (!['draft', 'published'].includes(input.status)) throw new AppError(400, 'Trạng thái không hợp lệ');
+      result.status = input.status;
+    }
+    return result;
+  };
+}
+const validateAdminCourseUpdate = withAdminStatus(validateCourseUpdate);
+const validateAdminCourseCreate = withAdminStatus(validateCourseCreate);
+
 function validateSyllabusUpdate(input) {
   requireObject(input);
   assertSafeInput(input);
@@ -168,4 +182,4 @@ function validateSyllabusBulk(input) {
   }) };
 }
 
-module.exports = { validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateScheduleUpdate, validateScheduleCreate, validateScheduleBulk, validateCourseUpdate, validateCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };
+module.exports = { validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateScheduleUpdate, validateScheduleCreate, validateScheduleBulk, validateCourseUpdate, validateCourseCreate, validateAdminCourseUpdate, validateAdminCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };
