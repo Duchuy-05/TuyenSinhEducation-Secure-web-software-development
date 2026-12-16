@@ -37,7 +37,9 @@ async function create(data, actor) {
     throw new AppError(404, 'Không tìm thấy giáo viên');
   }
   const id = await ids.getNextId('courses');
-  return Course.create({ ...pickFields(data), id, teacherId, courseGroupId: randomUUID(), status: 'draft' });
+  // Admin được chọn trạng thái ngay khi tạo; giáo viên luôn bắt đầu bằng bản nháp (phải qua publishDraft).
+  const status = actor.role === 'admin' && data.status === 'published' ? 'published' : 'draft';
+  return Course.create({ ...pickFields(data), id, teacherId, courseGroupId: randomUUID(), status });
 }
 
 async function update(id, data, actor) {
@@ -45,6 +47,7 @@ async function update(id, data, actor) {
   if (!course) throw new AppError(404, 'Không tìm thấy khóa học');
   await requireCourseAccess(course, actor);
   Object.assign(course, pickFields(data));
+  if (actor.role === 'admin' && ['draft', 'published'].includes(data.status)) course.status = data.status;
   return course.save();
 }
 
