@@ -24,7 +24,7 @@ function tokens(user) {
 }
 class AuthService {
   static async registerUser(name, email, password) {
-    validateRequiredEnv(['EMAIL_USER', 'EMAIL_PASS', 'ACCESS_TOKEN_SECRET']);
+    validateRequiredEnv(['EMAIL_USER', 'BREVO_API_KEY', 'ACCESS_TOKEN_SECRET']);
     email = normalizeEmail(email);
     if (typeof name !== 'string' || !name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof password !== 'string' || !/^(?=.*[A-Z])(?=.*[!@#%^&*(),.?":{}|<>]).{6,}$/.test(password)) throw new AppError(400, 'Invalid registration details');
     let user = await User.findOne({ email }).select('+passwordHash +otpHash +otpExpiresAt +otpAttempts');

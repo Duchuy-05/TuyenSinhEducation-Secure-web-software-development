@@ -8,8 +8,8 @@ test('registration protects OTP with an application key before hashing', async (
   const { AuthService } = require('../src/services/auth.service');
   const { EmailService } = require('../src/services/email.service');
   const ids = require('../src/services/id.service');
-  const previousEnv = { EMAIL_USER: process.env.EMAIL_USER, EMAIL_PASS: process.env.EMAIL_PASS, ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET };
-  Object.assign(process.env, { EMAIL_USER: 'test@example.test', EMAIL_PASS: 'test', ACCESS_TOKEN_SECRET: 'otp-test-key' });
+  const previousEnv = { EMAIL_USER: process.env.EMAIL_USER, BREVO_API_KEY: process.env.BREVO_API_KEY, ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET };
+  Object.assign(process.env, { EMAIL_USER: 'test@example.test', BREVO_API_KEY: 'test', ACCESS_TOKEN_SECRET: 'otp-test-key' });
   const originals = [User.findOne, User.prototype.save, ids.getNextId, EmailService.sendOtpEmail];
   let saved, otp;
   User.findOne = () => ({ select: async () => null });
