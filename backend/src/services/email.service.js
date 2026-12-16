@@ -1,26 +1,22 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EmailService = void 0;
-const nodemailer_1 = __importDefault(require("nodemailer"));
+const axios = require('axios');
 const emailTemplates_1 = require("../utils/emailTemplates"); // import hàm tạo template email
 const { validateRequiredEnv } = require('../config/env');
+// Gửi mail qua Brevo HTTP API (HTTPS/443) vì Railway chặn SMTP outbound.
+// EMAIL_USER phải là email người gửi đã được xác minh trong Brevo.
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 class EmailService {
     static async sendOtpEmail(toEmail, otp) {
-        validateRequiredEnv(['EMAIL_USER', 'EMAIL_PASS']);
-        if (!this.transporter) this.transporter = nodemailer_1.default.createTransport({ service: 'gmail', auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
+        validateRequiredEnv(['EMAIL_USER', 'BREVO_API_KEY']);
         const currentYear = new Date().getFullYear();
-        const mailOptions = {
-            from: `"Đức Huy Education" <${process.env.EMAIL_USER}>`,
-            to: toEmail,
+        await axios.post(BREVO_URL, {
+            sender: { name: 'Đức Huy Education', email: process.env.EMAIL_USER },
+            to: [{ email: toEmail }],
             subject: "Mã xác nhận tài khoản Đức Huy Education",
-            // Gọi hàm và truyền dữ liệu động vào HTML
-            html: (0, emailTemplates_1.getOtpEmailTemplate)(otp, currentYear),
-        };
-        await this.transporter.sendMail(mailOptions);
+            htmlContent: (0, emailTemplates_1.getOtpEmailTemplate)(otp, currentYear),
+        }, { headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' }, timeout: 10000 });
     }
 }
 exports.EmailService = EmailService;
-EmailService.transporter = null;

@@ -69,7 +69,7 @@ Backend bắt buộc có đủ các biến sau khi khởi động, thiếu một
 
 `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `MONGODB_URI`
 
-Tùy chọn: `FRONTEND_URL`, `GOOGLE_CLIENT_ID`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`.
+Tùy chọn: `FRONTEND_URL`, `GOOGLE_CLIENT_ID`, `EMAIL_USER` (email người gửi đã xác minh trong Brevo), `BREVO_API_KEY`.
 
 Frontend dùng `VITE_API_URL` (mặc định `http://localhost:3000`) và `VITE_GOOGLE_CLIENT_ID`.
 
@@ -87,7 +87,7 @@ Yêu cầu: Docker Desktop (hoặc Docker Engine + Compose).
    CLOUDINARY_CLOUD_NAME=...
    CLOUDINARY_API_KEY=...
    CLOUDINARY_API_SECRET=...
-   # tùy chọn: GOOGLE_CLIENT_ID, EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS
+   # tùy chọn: GOOGLE_CLIENT_ID, EMAIL_USER, BREVO_API_KEY
    ```
    Compose để trống các biến PayOS/Cloudinary nếu bạn không khai báo, nhưng backend sẽ từ chối khởi động với giá trị trống, nên cần điền (có thể dùng giá trị thử nghiệm).
 2. Chạy:

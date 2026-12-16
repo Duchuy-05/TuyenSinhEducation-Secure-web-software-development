@@ -70,8 +70,8 @@ test('registration stores a hashed OTP and password under normalized email with 
   const ids = require('../src/services/id.service');
   const { EmailService } = require('../src/services/email.service');
   const bcrypt = require('bcrypt');
-  const oldUser = process.env.EMAIL_USER, oldPass = process.env.EMAIL_PASS, oldSecret = process.env.ACCESS_TOKEN_SECRET;
-  process.env.EMAIL_USER = 'test@example.test'; process.env.EMAIL_PASS = 'test-only';
+  const oldUser = process.env.EMAIL_USER, oldPass = process.env.BREVO_API_KEY, oldSecret = process.env.ACCESS_TOKEN_SECRET;
+  process.env.EMAIL_USER = 'test@example.test'; process.env.BREVO_API_KEY = 'test-only';
   process.env.ACCESS_TOKEN_SECRET = 'otp-test-key';
   const originals = [User.findOne, User.prototype.save, ids.getNextId, EmailService.sendOtpEmail];
   let saved, sent;
@@ -85,7 +85,7 @@ test('registration stores a hashed OTP and password under normalized email with 
     const protectedOtp = require('node:crypto').createHmac('sha256', 'otp-test-key').update(sent.otp).digest('hex');
     assert.notEqual(saved.otpHash, sent.otp); assert.equal(await bcrypt.compare(protectedOtp, saved.otpHash), true);
     assert.equal(await bcrypt.compare('Pass!123', saved.passwordHash), true); assert.equal(saved.otp, undefined);
-  } finally { [User.findOne, User.prototype.save, ids.getNextId, EmailService.sendOtpEmail] = originals; if (oldUser === undefined) delete process.env.EMAIL_USER; else process.env.EMAIL_USER = oldUser; if (oldPass === undefined) delete process.env.EMAIL_PASS; else process.env.EMAIL_PASS = oldPass; if (oldSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET; else process.env.ACCESS_TOKEN_SECRET = oldSecret; }
+  } finally { [User.findOne, User.prototype.save, ids.getNextId, EmailService.sendOtpEmail] = originals; if (oldUser === undefined) delete process.env.EMAIL_USER; else process.env.EMAIL_USER = oldUser; if (oldPass === undefined) delete process.env.BREVO_API_KEY; else process.env.BREVO_API_KEY = oldPass; if (oldSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET; else process.env.ACCESS_TOKEN_SECRET = oldSecret; }
 });
 test('OTP verification rejects expired and exhausted codes', async () => {
   const User = require('../src/models/user.model'); const bcrypt = require('bcrypt');
@@ -147,11 +147,26 @@ test('server configuration requires Mongo URI before integration imports', () =>
 });
 test('email integration refuses missing credentials before sending', async () => {
   const { EmailService } = require('../src/services/email.service');
-  const user = process.env.EMAIL_USER, pass = process.env.EMAIL_PASS, original = EmailService.transporter;
-  delete process.env.EMAIL_USER; delete process.env.EMAIL_PASS; let sent = false;
-  EmailService.transporter = { sendMail: async () => { sent = true; } };
+  const axios = require('axios');
+  const user = process.env.EMAIL_USER, key = process.env.BREVO_API_KEY, original = axios.post;
+  delete process.env.EMAIL_USER; delete process.env.BREVO_API_KEY; let sent = false;
+  axios.post = async () => { sent = true; };
   try { await assert.rejects(EmailService.sendOtpEmail('x@example.test', '123456'), /EMAIL_USER/); assert.equal(sent, false); }
-  finally { EmailService.transporter = original; if (user !== undefined) process.env.EMAIL_USER = user; if (pass !== undefined) process.env.EMAIL_PASS = pass; }
+  finally { axios.post = original; if (user !== undefined) process.env.EMAIL_USER = user; if (key !== undefined) process.env.BREVO_API_KEY = key; }
+});
+test('email integration sends OTP through Brevo HTTPS API', async () => {
+  const { EmailService } = require('../src/services/email.service');
+  const axios = require('axios');
+  const user = process.env.EMAIL_USER, key = process.env.BREVO_API_KEY, original = axios.post;
+  process.env.EMAIL_USER = 'sender@example.test'; process.env.BREVO_API_KEY = 'k'; let call;
+  axios.post = async (url, body, cfg) => { call = { url, body, cfg }; };
+  try {
+    await EmailService.sendOtpEmail('x@example.test', '123456');
+    assert.equal(call.url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(call.body.sender.email, 'sender@example.test');
+    assert.deepEqual(call.body.to, [{ email: 'x@example.test' }]);
+    assert.equal(call.cfg.headers['api-key'], 'k');
+  } finally { axios.post = original; if (user === undefined) delete process.env.EMAIL_USER; else process.env.EMAIL_USER = user; if (key === undefined) delete process.env.BREVO_API_KEY; else process.env.BREVO_API_KEY = key; }
 });
 test('OTP verification increments failures, blocks after five, and consumes valid code', async () => {
   const User = require('../src/models/user.model'); const bcrypt = require('bcrypt'); const original = User.findOneAndUpdate;

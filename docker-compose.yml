@@ -72,7 +72,7 @@ services:
       EMAIL_HOST: ${EMAIL_HOST:-}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USER: ${EMAIL_USER:-}
-      EMAIL_PASS: ${EMAIL_PASS:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
     ports:
       - "3000:3000"
 
