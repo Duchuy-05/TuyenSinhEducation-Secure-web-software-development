@@ -13,6 +13,20 @@ Kiến trúc tách đôi: **Frontend** (React SPA) gọi **Backend** (REST API `
 - **Quản trị viên**: quản lý khóa học, giảng viên, đăng ký tuyển sinh, bài viết, lớp học.
 - **Tài khoản**: đăng ký/đăng nhập, xác minh email bằng OTP, đăng nhập Google, JWT qua cookie.
 
+### Giao diện
+
+**Trang chủ**
+
+![Trang chủ](docs/image_giaodien/hero.png)
+
+**Khóa học nổi bật**
+
+![Khóa học nổi bật](docs/image_giaodien/course.png)
+
+**Quản lý khóa học (giảng viên)**
+
+![Trang quản lý khóa học của giảng viên](docs/image_giaodien/create_courses.png)
+
 ## 2. Công nghệ
 
 | | Công nghệ |
