@@ -4,6 +4,11 @@ const bcrypt = require('bcrypt');
 const { randomBytes } = require('node:crypto');
 const Teacher = require('../models/teacher.model');
 const User = require('../models/user.model');
+const Course = require('../models/course.model');
+const LearningClass = require('../models/class.model');
+const Payment = require('../models/payment.model');
+const Registration = require('../models/registration.model');
+const Enrollment = require('../models/class-enrollment.model');
 const ids = require('./id.service');
 const { AppError } = require('../utils/app-error');
 const { validateTeacher } = require('../validators/teacher.validator');
@@ -52,10 +57,36 @@ class TeacherService {
     if (!teacher) throw new AppError(404, 'Teacher not found');
     Object.assign(teacher, pick(data)); return teacher.save();
   }
+  // Xóa giảng viên. Quy tắc:
+  // - Chặn (409) nếu còn khóa học (kể cả bản nháp/lưu trữ) hoặc lớp học liên kết.
+  // - Tài khoản đăng nhập bị xóa theo; nếu tài khoản có thanh toán, đăng ký hoặc ghi danh
+  //   thì giữ lại và hạ xuống quyền học viên để không mất dữ liệu.
   static async deleteTeacher(id, actor) {
     requireAdmin(actor);
-    // Khóa học và lớp vẫn ở SQL nên không thể kiểm tra và xóa nguyên tử với MongoDB.
-    throw new AppError(409, 'Chưa thể xóa giáo viên trong khi dữ liệu liên quan đang được chuyển đổi');
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const teacher = await Teacher.findOne({ id }).session(session);
+        if (!teacher) throw new AppError(404, 'Không tìm thấy giảng viên');
+        const courseCount = await Course.countDocuments({ teacherId: id }).session(session);
+        if (courseCount) throw new AppError(409, `Không thể xóa: giảng viên còn ${courseCount} khóa học (tính cả bản nháp và bản lưu trữ)`);
+        const classCount = await LearningClass.countDocuments({ teacherId: id }).session(session);
+        if (classCount) throw new AppError(409, `Không thể xóa: giảng viên còn ${classCount} lớp học`);
+
+        if (teacher.userId) {
+          const userId = teacher.userId;
+          let hasHistory = false;
+          for (const model of [Payment, Registration, Enrollment]) {
+            if (await model.countDocuments({ userId }).session(session)) { hasHistory = true; break; }
+          }
+          // Lọc theo role để không bao giờ đụng tới tài khoản admin.
+          const account = { id: userId, role: 'teacher' };
+          if (hasHistory) await User.updateOne(account, { $set: { role: 'student' } }, { session });
+          else await User.deleteOne(account, { session });
+        }
+        await Teacher.deleteOne({ id }, { session });
+      });
+    } finally { await session.endSession(); }
   }
 }
 module.exports = { TeacherService };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, X, Loader2, UploadCloud, Search, Filter, MoreVertical } from 'lucide-react';
+import { Plus, Edit, Trash2, X, Loader2, UploadCloud, Search } from 'lucide-react';
 import { teacherApi } from '../../services/teacher.api';
 import type { Teacher } from '../../services/teacher.api';
 import { uploadApi } from '../../services/upload.api';
@@ -97,14 +97,16 @@ const AdminTeachers: React.FC = () => {
         if (window.confirm("Bạn có chắc chắn muốn xóa giảng viên này không?")) {
             try {
                 await teacherApi.deleteTeacher(id);
-                setTeachers(prev => prev.filter(t => t.id !== id));
-                fetchTeachers(currentPage);
+                alert("Đã xóa giảng viên!");
+                // Xóa dòng cuối cùng của trang thì lùi về trang trước (useEffect sẽ tự tải lại).
+                if (teachers.length === 1 && currentPage > 1) setCurrentPage(currentPage - 1);
+                else fetchTeachers(currentPage, searchTerm);
             } catch (error: any) {
                 console.error("Lỗi khi xóa giảng viên", error);
                 if (error.response?.status === 403 || error.response?.status === 401) {
                     alert("Bạn không có quyền thực hiện thao tác này!");
                 } else {
-                    alert("Đã xảy ra lỗi khi xóa giảng viên!");
+                    alert(error.response?.data?.message || "Đã xảy ra lỗi khi xóa giảng viên!");
                 }
             }
         }
@@ -159,11 +161,6 @@ const AdminTeachers: React.FC = () => {
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
-                    </div>
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <button className="flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium">
-                            <Filter size={16} /> Bộ lọc
-                        </button>
                     </div>
                 </div>
 
@@ -231,7 +228,7 @@ const AdminTeachers: React.FC = () => {
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex items-center justify-end gap-2">
                                                 <button
                                                     onClick={() => handleEdit(teacher)}
                                                     className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors"
@@ -245,9 +242,6 @@ const AdminTeachers: React.FC = () => {
                                                     title="Xóa"
                                                 >
                                                     <Trash2 size={18} />
-                                                </button>
-                                                <button className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-md transition-colors">
-                                                    <MoreVertical size={18} />
                                                 </button>
                                             </div>
                                         </td>
@@ -268,7 +262,7 @@ const AdminTeachers: React.FC = () => {
                         <button
                             onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                             disabled={currentPage === 1}
-                            style={{ padding: '6px 12px', border: '1px solid var(--admin-border)', borderRadius: '6px', background: currentPage === 1 ? '#f1f5f9' : '#fff', cursor: currentPage === 1 ? 'not-allowed' : 'pointer' }}
+                            style={{ padding: '6px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', background: currentPage === 1 ? '#f1f5f9' : '#fff', cursor: currentPage === 1 ? 'not-allowed' : 'pointer' }}
                         >
                             ← Trước
                         </button>
@@ -277,7 +271,7 @@ const AdminTeachers: React.FC = () => {
                             <button
                                 key={page}
                                 onClick={() => setCurrentPage(page)}
-                                style={{ padding: '6px 12px', border: '1px solid var(--admin-border)', borderRadius: '6px', background: currentPage === page ? 'var(--admin-primary)' : '#fff', color: currentPage === page ? '#fff' : 'inherit', cursor: 'pointer' }}
+                                style={{ padding: '6px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', background: currentPage === page ? '#4f46e5' : '#fff', color: currentPage === page ? '#fff' : 'inherit', cursor: 'pointer' }}
                             >
                                 {page}
                             </button>
@@ -286,7 +280,7 @@ const AdminTeachers: React.FC = () => {
                         <button
                             onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                             disabled={currentPage === totalPages}
-                            style={{ padding: '6px 12px', border: '1px solid var(--admin-border)', borderRadius: '6px', background: currentPage === totalPages ? '#f1f5f9' : '#fff', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer' }}
+                            style={{ padding: '6px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', background: currentPage === totalPages ? '#f1f5f9' : '#fff', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer' }}
                         >
                             Tiếp →
                         </button>
