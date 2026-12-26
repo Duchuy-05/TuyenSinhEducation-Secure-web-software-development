@@ -11,7 +11,6 @@ import AdminTeachers from './pages/admin/AdminTeachers';
 import AdminCourses from './pages/admin/AdminCourses';
 import AdminRegistrations from './pages/admin/AdminRegistrations';
 import AdminPost from './pages/admin/AdminPost';
-import AdminClassStudents from './pages/admin/AdminClassStudents';
 import VerifyEmail from './pages/VerifyEmail';
 import CourseEditorPage from './pages/instructor/course-builder/CourseEditorPage';
 import PostList from './pages/Post/PostList';
@@ -88,8 +87,6 @@ function App() {
           <Route path="posts/create" element={<CreatePost />} />
 
           <Route path="posts/edit/:id" element={<EditPost />} />
-
-          <Route path="class-students" element={<AdminClassStudents />} />
 
         </Route>
         {/* Trang xác thực email */}
