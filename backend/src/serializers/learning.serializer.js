@@ -53,7 +53,6 @@ function serializeClass(value) {
   const result = serialize(value, ['id', 'courseId', 'teacherId', 'className', 'startDate', 'endDate', 'maxStudents', 'status']);
   if (value.course !== undefined) result.course = serializeCourse(value.course);
   if (value.teacher !== undefined) result.teacher = serializeTeacher(value.teacher);
-  if (value.schedules !== undefined) result.schedules = relation(value.schedules, serializeSchedule);
   if (value.enrollments !== undefined) result.enrollments = relation(value.enrollments, serializeEnrollment);
   return result;
 }
@@ -79,11 +78,4 @@ function serializeSyllabus(value) {
   return { ...result, lessons, items: lessons };
 }
 
-function serializeSchedule(value) {
-  if (value == null) return null;
-  const result = serialize(value, ['id', 'classId', 'sessionTitle', 'sessionNumber', 'startTime', 'endTime', 'location', 'status']);
-  if (value.class !== undefined) result.class = serializeClass(value.class);
-  return result;
-}
-
-module.exports = { serializeCourse, serializeCourseContent, serializeClass, serializeEnrollment, serializeSyllabus, serializeSchedule };
+module.exports = { serializeCourse, serializeCourseContent, serializeClass, serializeEnrollment, serializeSyllabus };

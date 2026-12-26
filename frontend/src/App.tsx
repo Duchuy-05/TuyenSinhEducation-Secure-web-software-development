@@ -32,7 +32,6 @@ import StudentDashboard from './pages/student/StudentDashboard';
 import StudentOrdersCourses from './pages/student/StudentOrdersCourses';
 import StudentSetting from './pages/student/StudentSetting';
 import StudentContactInstructor from './pages/student/StudentContactInstructor';
-import StudentSchedulePage from './pages/student/StudentSchedulePage';
 import './styles/LandingPage.css';
 import CourseCatalogPage from './pages/courseCatalog/CourseCatalogPage';
 import EditPost from './pages/admin/EditPost';
@@ -105,7 +104,6 @@ function App() {
           <Route path="/dashboard" element={<StudentDashboard />} />
           <Route path="/orders" element={<StudentOrdersCourses />} />
           <Route path="/settings" element={<StudentSetting />} />
-          <Route path="/schedule" element={<StudentSchedulePage />} />
           <Route path="/ask-teacher" element={<StudentContactInstructor />} />
         </Route>
         {/* Các trang sau sẽ được phát triển sau */}

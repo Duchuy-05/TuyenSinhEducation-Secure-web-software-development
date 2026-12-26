@@ -41,15 +41,6 @@ const routes = {
     "PUT /courses/:courseId/syllabus",
     "DELETE /syllabi/:id"
   ],
-  "schedule": [
-    "GET /schedules/my-upcoming",
-    "GET /schedules",
-    "GET /schedules/:id",
-    "POST /schedules",
-    "POST /schedules/bulk",
-    "PUT /schedules/:id",
-    "DELETE /schedules/:id"
-  ],
   "classenrollment": [
     "GET /class-enrollments/myclasses",
     "GET /class-enrollments",
@@ -63,7 +54,7 @@ const routerPath = name => path.join(__dirname, '../src/routers', name + '.route
 function loadRouter(name) {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {
-    if (/controllers\/(CourseController|ClassController|CourseSyllabusController|ScheduleController|ClassEnrollmentController)$/.test(request)) {
+    if (/controllers\/(CourseController|ClassController|CourseSyllabusController|ClassEnrollmentController)$/.test(request)) {
       const handler = () => { throw new Error('controller boundary reached'); };
       return new Proxy({}, { get: () => new Proxy({}, { get: () => handler }) });
     }
@@ -73,10 +64,10 @@ function loadRouter(name) {
   try { return require(routerPath(name)); } finally { Module._load = original; }
 }
 
-// The course, class, enrollment, schedule and syllabus routes are now served by one staging/learning router,
+// The course, class, enrollment and syllabus routes are now served by one staging/learning router,
 // in the same per-domain order as the captured routes above.
 const learningRouterPath = path.join(__dirname, '../src/routers/learning.router.js');
-const learningRoutes = [...routes.course, ...routes.class, ...routes.classenrollment, ...routes.schedule, ...routes.syllabus];
+const learningRoutes = [...routes.course, ...routes.class, ...routes.classenrollment, ...routes.syllabus];
 function loadLearningRouter() {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {

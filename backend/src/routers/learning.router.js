@@ -1,11 +1,10 @@
-// Router học tập (khóa học, lớp học, ghi danh, lịch học, giáo trình) dùng MongoDB.
+// Router học tập (khóa học, lớp học, ghi danh, giáo trình) dùng MongoDB.
 const { Router } = require('express');
 const course = require('../controllers/course.controller');
 const myCourse = require('../controllers/my-course.controller');
 const syllabus = require('../controllers/course-syllabus.controller');
 const classes = require('../controllers/class.controller');
 const enrollment = require('../controllers/class-enrollment.controller');
-const schedule = require('../controllers/schedule.controller');
 const { verifyToken, isAdmin, requireRoles } = require('../middlewares/auth.middleware');
 const { uploadCourseImage } = require('../middlewares/upload.middleware');
 const { handleUploadError } = require('../middlewares/handleUploadError.middleware');
@@ -79,14 +78,6 @@ router.post('/class-enrollments', verifyToken, staff, body(validators.validateEn
 router.post('/class-enrollments/bulk', verifyToken, staff, body(validators.validateEnrollmentBulk), enrollment.bulkCreate);
 router.put('/class-enrollments/:id', verifyToken, staff, body(validators.validateEnrollmentStatus), enrollment.update);
 router.delete('/class-enrollments/:id', verifyToken, staff, enrollment.remove);
-
-router.get('/schedules/my-upcoming', verifyToken, schedule.getMine);
-router.get('/schedules', verifyToken, classQuery, schedule.getByClass);
-router.get('/schedules/:id', verifyToken, schedule.getOne);
-router.post('/schedules', verifyToken, staff, body(validators.validateScheduleCreate), schedule.create);
-router.post('/schedules/bulk', verifyToken, staff, body(validators.validateScheduleBulk), schedule.bulkCreate);
-router.put('/schedules/:id', verifyToken, staff, body(validators.validateScheduleUpdate), schedule.update);
-router.delete('/schedules/:id', verifyToken, staff, schedule.remove);
 
 router.get('/syllabi', syllabus.getAll);
 router.get('/syllabi/:id', syllabus.getOne);

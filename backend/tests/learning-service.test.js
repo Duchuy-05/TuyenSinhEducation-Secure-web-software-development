@@ -38,52 +38,16 @@ test('class update refuses edits from another teacher', async () => {
   } finally { [Class.findOne, Teacher.findOne] = originals; }
 });
 
-test('class and schedule updates reject end dates before persisted start dates', async () => {
+test('class updates reject end dates before the persisted start date', async () => {
   const Class = require('../src/models/class.model');
-  const Schedule = require('../src/models/schedule.model');
   const classService = require('../src/services/class.service');
-  const scheduleService = require('../src/services/schedule.service');
-  const originals = [Class.findOne, Schedule.findOne];
+  const original = Class.findOne;
   const start = new Date('2027-01-02');
   Class.findOne = async () => ({ id: 1, teacherId: 2, startDate: start, save: async () => { throw new Error('unexpected save'); } });
-  Schedule.findOne = async () => ({ id: 3, classId: 1, startTime: start, save: async () => { throw new Error('unexpected save'); } });
   try {
     const actor = { id: 7, role: 'admin' };
     await assert.rejects(classService.update(1, { endDate: new Date('2027-01-01') }, actor), error => error.status === 400);
-    await assert.rejects(scheduleService.update(3, { endTime: new Date('2027-01-01') }, actor), error => error.status === 400);
-  } finally { [Class.findOne, Schedule.findOne] = originals; }
-});
-
-test('schedule create restricts class access and ignores privileged fields', async () => {
-  const Class = require('../src/models/class.model');
-  const Schedule = require('../src/models/schedule.model');
-  const ids = require('../src/services/id.service');
-  const service = require('../src/services/schedule.service');
-  const originals = [Class.findOne, Schedule.create, ids.getNextId];
-  let saved;
-  Class.findOne = async () => ({ id: 1, teacherId: 2 });
-  ids.getNextId = async () => 5;
-  Schedule.create = async data => { saved = data; return data; };
-  try {
-    await service.create({ classId: 1, sessionTitle: 'Lesson', sessionNumber: 1, startTime: new Date(), endTime: new Date(), status: 'completed' }, { id: 4, role: 'admin' });
-    assert.equal(saved.status, 'upcoming');
-    assert.equal(saved.id, 5);
-    await assert.rejects(service.create({ classId: 1 }, { id: 4, role: 'student' }), e => e.status === 403);
-  } finally { [Class.findOne, Schedule.create, ids.getNextId] = originals; }
-});
-
-test('class schedule reads require enrollment for students', async () => {
-  const Enrollment = require('../src/models/class-enrollment.model');
-  const Schedule = require('../src/models/schedule.model');
-  const service = require('../src/services/schedule.service');
-  const originals = [Enrollment.exists, Schedule.find];
-  let read = false;
-  Enrollment.exists = async () => null;
-  Schedule.find = () => { read = true; throw new Error('unexpected read'); };
-  try {
-    await assert.rejects(service.findByClass(1, { id: 4, role: 'student' }), error => error.status === 403);
-    assert.equal(read, false);
-  } finally { [Enrollment.exists, Schedule.find] = originals; }
+  } finally { Class.findOne = original; }
 });
 
 test('teacher course creation uses the authenticated teacher profile', async () => {
@@ -143,7 +107,7 @@ test('syllabus update sanitizes title and description', async () => {
 });
 
 test('learning validators reject unsafe identifiers and privileged fields', () => {
-  const { validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateScheduleCreate, validateCourseUpdate, validateSyllabusCreate } = require('../src/validators/learning.validator');
+  const { validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateCourseUpdate, validateSyllabusCreate } = require('../src/validators/learning.validator');
   assert.deepEqual(validateEnrollmentCreate({ classId: '2', userId: '3', status: 'completed' }), { classId: 2, userId: 3 });
   assert.throws(() => validateEnrollmentCreate({ classId: '01', userId: 3 }), error => error.status === 400);
   assert.deepEqual(validateClassUpdate({ className: ' A ', teacherId: 99, courseId: 50 }), { className: 'A' });
@@ -155,7 +119,6 @@ test('learning validators reject unsafe identifiers and privileged fields', () =
   const cls = validateClassCreate({ courseId: '2', teacherId: '3', className: ' X ', startDate: '2027-01-01', maxStudents: '10' });
   assert.equal(cls.courseId, 2); assert.equal(cls.teacherId, 3); assert.equal(cls.className, 'X'); assert.equal(cls.maxStudents, 10);
   assert.throws(() => validateClassCreate({ courseId: 2, teacherId: 3, className: 'X', startDate: 'bad' }), error => error.status === 400);
-  assert.throws(() => validateScheduleCreate({ classId: 2, sessionTitle: 'A', sessionNumber: 1, startTime: '2027-01-02', endTime: '2027-01-01' }), error => error.status === 400);
   assert.deepEqual(validateCourseUpdate({ title: ' A ', status: 'published', price: 100 }), { title: 'A', price: 100 });
   assert.throws(() => validateCourseUpdate({ price: 1.5 }), error => error.status === 400);
   assert.deepEqual(validateSyllabusCreate({ courseId: '3', title: ' Unit ', orderIndex: 1 }), { courseId: 3, title: 'Unit', orderIndex: 1 });

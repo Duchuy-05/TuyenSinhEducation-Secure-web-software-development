@@ -12,11 +12,11 @@ const course = {
 const syllabus = { id: 2, courseId: 1, orderIndex: 1, title: 'Chương 1', description: JSON.stringify([lesson]) };
 
 test('responses for students and visitors keep the outline but no lesson content or quiz answers', () => {
-  const { serializeCourse, serializeClass, serializeSyllabus, serializeSchedule, serializeEnrollment } = serializers;
+  const { serializeCourse, serializeClass, serializeSyllabus, serializeEnrollment } = serializers;
   const outputs = [
     serializeCourse(course), serializeCourse({ ...course, syllabus: [] }), serializeCourse({ ...course, syllabus: [syllabus] }),
     serializeSyllabus({ ...syllabus, course }), serializeSyllabus({ ...syllabus, description: [lesson] }),
-    serializeClass({ id: 3, course }), serializeSchedule({ id: 4, class: { id: 3, course } }), serializeEnrollment({ id: 5, class: { id: 3, course } }),
+    serializeClass({ id: 3, course }), serializeEnrollment({ id: 5, class: { id: 3, course } }),
     serializePayment({ id: 6, course }),
   ];
   for (const output of outputs) assert.doesNotMatch(JSON.stringify(output), /SECRET|correctIndex|blocks/);

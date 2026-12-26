@@ -155,12 +155,11 @@ test('published course detail resolves syllabus by numeric courseId', { skip: !p
   }
 });
 
-test('class list hydrates numeric course and schedule references', { skip: !process.env.LEARNING_MONGODB_URI && 'LEARNING_MONGODB_URI is not configured' }, async () => {
+test('class list hydrates numeric course and teacher references', { skip: !process.env.LEARNING_MONGODB_URI && 'LEARNING_MONGODB_URI is not configured' }, async () => {
   const mongoose = require('mongoose');
   const Course = require('../src/models/course.model');
   const Class = require('../src/models/class.model');
   const Teacher = require('../src/models/teacher.model');
-  const Schedule = require('../src/models/schedule.model');
   const service = require('../src/services/class.service');
   const base = Date.now();
   await mongoose.connect(process.env.LEARNING_MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
@@ -168,45 +167,14 @@ test('class list hydrates numeric course and schedule references', { skip: !proc
     await Teacher.create({ id: base, fullName: 'Teacher' });
     await Course.create({ id: base + 1, title: 'Course' });
     await Class.create({ id: base + 2, teacherId: base, courseId: base + 1, className: 'Class', startDate: new Date() });
-    await Schedule.create({ id: base + 3, classId: base + 2, sessionTitle: 'Session', sessionNumber: 1, startTime: new Date(), endTime: new Date() });
     const result = (await service.findAll()).find(item => item.id === base + 2);
     assert.equal(result.course.id, base + 1);
     assert.equal(result.teacher.id, base);
-    assert.equal(result.schedules[0].id, base + 3);
     assert.equal(result._id, undefined);
   } finally {
-    await Schedule.deleteOne({ id: base + 3 });
     await Class.deleteOne({ id: base + 2 });
     await Course.deleteOne({ id: base + 1 });
     await Teacher.deleteOne({ id: base });
-    await mongoose.disconnect();
-  }
-});
-
-test('upcoming schedules include only active enrollments and resolve class and course', { skip: !process.env.LEARNING_MONGODB_URI && 'LEARNING_MONGODB_URI is not configured' }, async () => {
-  const mongoose = require('mongoose');
-  const Course = require('../src/models/course.model');
-  const Class = require('../src/models/class.model');
-  const Schedule = require('../src/models/schedule.model');
-  const Enrollment = require('../src/models/class-enrollment.model');
-  const service = require('../src/services/schedule.service');
-  const base = Date.now();
-  await mongoose.connect(process.env.LEARNING_MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
-  try {
-    await Course.create({ id: base, title: 'Course' });
-    await Class.create({ id: base + 1, courseId: base, teacherId: base + 2, className: 'Class', startDate: new Date() });
-    await Enrollment.create({ id: base + 3, classId: base + 1, userId: base + 4, enrolledAt: new Date(), status: 'active' });
-    await Schedule.create({ id: base + 5, classId: base + 1, sessionTitle: 'Session', sessionNumber: 1, startTime: new Date(Date.now() + 60000), endTime: new Date(Date.now() + 120000) });
-    const result = await service.findUpcomingForUser({ id: base + 4, role: 'student' });
-    assert.equal(result.length, 1);
-    assert.equal(result[0].class.course.id, base);
-    assert.equal(result[0]._id, undefined);
-    assert.deepEqual(await service.findUpcomingForUser({ id: base + 6, role: 'student' }), []);
-  } finally {
-    await Schedule.deleteOne({ id: base + 5 });
-    await Enrollment.deleteOne({ id: base + 3 });
-    await Class.deleteOne({ id: base + 1 });
-    await Course.deleteOne({ id: base });
     await mongoose.disconnect();
   }
 });
@@ -237,32 +205,6 @@ test('bulk enrollment is atomic for a missing user and skips existing members', 
     await Class.deleteOne({ id: base + 2 });
     await User.deleteMany({ id: { $in: [base, base + 1] } });
     await Counter.deleteOne({ _id: 'class_enrollments' });
-    await mongoose.disconnect();
-  }
-});
-
-test('bulk schedules are atomic when a session is invalid', { skip: !process.env.LEARNING_MONGODB_URI && 'LEARNING_MONGODB_URI is not configured' }, async () => {
-  const mongoose = require('mongoose');
-  const Counter = require('../src/models/counter.model');
-  const Class = require('../src/models/class.model');
-  const Schedule = require('../src/models/schedule.model');
-  const ids = require('../src/services/id.service');
-  const service = require('../src/services/schedule.service');
-  const base = Date.now();
-  await mongoose.connect(process.env.LEARNING_MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
-  try {
-    await Class.create({ id: base, courseId: base + 1, teacherId: base + 2, className: 'Class', startDate: new Date() });
-    await ids.initializeCounter('schedules', base);
-    const time = { startTime: new Date(), endTime: new Date(Date.now() + 60000) };
-    const actor = { id: 1, role: 'admin' };
-    await assert.rejects(service.bulkCreate(base, [{ sessionTitle: 'A', ...time }, { ...time }], actor));
-    assert.equal(await Schedule.countDocuments({ classId: base }), 0);
-    const result = await service.bulkCreate(base, [{ sessionTitle: 'A', ...time }, { sessionTitle: 'B', ...time }], actor);
-    assert.deepEqual(result.map(item => item.sessionNumber), [1, 2]);
-  } finally {
-    await Schedule.deleteMany({ classId: base });
-    await Class.deleteOne({ id: base });
-    await Counter.deleteOne({ _id: 'schedules' });
     await mongoose.disconnect();
   }
 });

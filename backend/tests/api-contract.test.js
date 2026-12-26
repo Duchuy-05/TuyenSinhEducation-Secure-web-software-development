@@ -58,7 +58,7 @@ test('mounted routers preserve endpoints and authentication boundaries', async (
   try {
     const cases = [
       ['POST', '/api/auth/register', 204], ['GET', '/api/classes', 204],
-      ['GET', '/api/schedules', 401], ['GET', '/api/class-enrollments/myclasses', 401],
+      ['GET', '/api/class-enrollments/myclasses', 401],
       ['GET', '/api/posts/published', 204],
       ['GET', '/api/users', 401], ['GET', '/api/teachers', 204],
       ['GET', '/api/courses/lecturer', 401], ['GET', '/api/syllabi', 204],
@@ -133,7 +133,7 @@ test('startup fails for each missing required environment key', () => {
 });
 
 test('application mounts routers in the original prefix and order', () => {
-  // The learning router (classes, enrollments, schedules, courses, syllabi) replaces the former SQL class,
+  // The learning router (classes, enrollments, courses, syllabi) replaces the former SQL class,
   // schedule, classenrollment, course and syllabus routers at the same position under /api.
   const names = ['auth', 'learning', 'post', 'user', 'teacher', 'registration', 'payment', 'dashboard', 'upload'];
   const routers = names.map(name => (name === 'learning'
@@ -491,41 +491,6 @@ test('all registered routes enforce their declared authentication and roles', as
   ],
   [
     "GET",
-    "/api/schedules/my-upcoming",
-    "auth"
-  ],
-  [
-    "GET",
-    "/api/schedules",
-    "auth"
-  ],
-  [
-    "GET",
-    "/api/schedules/1",
-    "auth"
-  ],
-  [
-    "POST",
-    "/api/schedules",
-    "staff"
-  ],
-  [
-    "POST",
-    "/api/schedules/bulk",
-    "staff"
-  ],
-  [
-    "PUT",
-    "/api/schedules/1",
-    "staff"
-  ],
-  [
-    "DELETE",
-    "/api/schedules/1",
-    "staff"
-  ],
-  [
-    "GET",
     "/api/syllabi",
     "public"
   ],
@@ -656,7 +621,7 @@ test('all registered routes enforce their declared authentication and roles', as
       const jsonWrite = identityWrite || learningPayload !== null;
       const payload = learningPayload ?? { fullName: 'Teacher', email: 't@example.test', currentPassword: 'old', newPassword: 'newpass' };
       // Class-scoped reads require a classId query (validated before the controller).
-      const classScoped = method === 'GET' && ['/api/class-enrollments', '/api/schedules'].includes(path);
+      const classScoped = method === 'GET' && path === '/api/class-enrollments';
       const call = cookie => fetch(base + path + (classScoped ? '?classId=1' : ''), {
         method,
         headers: { origin: 'http://localhost:5173', ...(cookie ? { cookie } : {}), ...(jsonWrite ? { 'content-type': 'application/json' } : {}) },
@@ -715,11 +680,6 @@ test('each registered numeric parameter rejects noncanonical IDs', async () => {
   [
     "GET",
     "/api/registrations/:id",
-    "id"
-  ],
-  [
-    "GET",
-    "/api/schedules/:id",
     "id"
   ],
   [

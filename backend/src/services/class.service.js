@@ -1,7 +1,6 @@
 const Class = require('../models/class.model');
 const Course = require('../models/course.model');
 const Teacher = require('../models/teacher.model');
-const Schedule = require('../models/schedule.model');
 const Enrollment = require('../models/class-enrollment.model');
 const { serializeClass } = require('../serializers/learning.serializer');
 const ids = require('./id.service');
@@ -52,17 +51,15 @@ async function hydrateClasses(classes) {
   const classIds = classes.map(item => item.id);
   const courseIds = [...new Set(classes.map(item => item.courseId))];
   const teacherIds = [...new Set(classes.map(item => item.teacherId))];
-  const [courses, teachers, schedules, enrollments] = await Promise.all([
+  const [courses, teachers, enrollments] = await Promise.all([
     Course.find({ id: { $in: courseIds } }).lean(),
     Teacher.find({ id: { $in: teacherIds } }).lean(),
-    Schedule.find({ classId: { $in: classIds } }).sort({ sessionNumber: 1, id: 1 }).lean(),
     Enrollment.find({ classId: { $in: classIds } }).sort({ enrolledAt: -1, id: -1 }).lean(),
   ]);
   const courseById = new Map(courses.map(course => [course.id, course]));
   const teacherById = new Map(teachers.map(teacher => [teacher.id, teacher]));
   return classes.map(item => serializeClass({
     ...item, course: courseById.get(item.courseId) || null, teacher: teacherById.get(item.teacherId) || null,
-    schedules: schedules.filter(schedule => schedule.classId === item.id),
     enrollments: enrollments.filter(enrollment => enrollment.classId === item.id),
   }));
 }

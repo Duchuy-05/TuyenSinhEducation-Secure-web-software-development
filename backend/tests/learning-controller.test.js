@@ -16,26 +16,20 @@ test('enrollment controller passes validated data and actor to service', async (
   } finally { service.create = old; }
 });
 
-test('class and schedule controllers serialize results and pass actors', async () => {
+test('class controller serializes results and passes the actor', async () => {
   const classService = require('../src/services/class.service');
-  const scheduleService = require('../src/services/schedule.service');
   const classController = require('../src/controllers/class.controller');
-  const scheduleController = require('../src/controllers/schedule.controller');
-  const originals = [classService.create, scheduleService.create];
+  const original = classService.create;
   const captured = [];
   classService.create = async (...args) => { captured.push(args); return { id: 1, className: 'Class', _id: 'private' }; };
-  scheduleService.create = async (...args) => { captured.push(args); return { id: 2, classId: 1, sessionTitle: 'Session', __v: 1 }; };
   const response = { status(code) { this.code = code; return this; }, json(value) { this.body = value; return this; } };
   const request = { user: { id: '7', role: 'teacher' }, validated: { body: { classId: 1 } } };
   try {
     await classController.create(request, response);
     assert.equal(response.code, 201);
     assert.equal(response.body.data._id, undefined);
-    await scheduleController.create(request, response);
-    assert.equal(response.code, 201);
-    assert.equal(response.body.data.__v, undefined);
-    assert.deepEqual(captured.map(args => args[1]), [{ id: 7, role: 'teacher' }, { id: 7, role: 'teacher' }]);
-  } finally { [classService.create, scheduleService.create] = originals; }
+    assert.deepEqual(captured.map(args => args[1]), [{ id: 7, role: 'teacher' }]);
+  } finally { classService.create = original; }
 });
 
 test('course and syllabus controllers return their service results without database fields', async () => {
