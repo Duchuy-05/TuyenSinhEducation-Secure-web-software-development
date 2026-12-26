@@ -60,6 +60,7 @@ router.get('/courses/:id', course.getOne);
 router.post('/courses', verifyToken, isAdmin, uploadCourseImage.single('image'), handleUploadError, body(validators.validateAdminCourseCreate), course.create);
 router.put('/courses/:id', verifyToken, isAdmin, uploadCourseImage.single('image'), handleUploadError, body(validators.validateAdminCourseUpdate), course.update);
 router.delete('/courses/:id', verifyToken, isAdmin, course.remove);
+router.get('/admin/courses', verifyToken, isAdmin, pagination, course.getAdminPage);
 
 router.get('/classes', classes.getAll);
 router.get('/classes/:id', classes.getOne);

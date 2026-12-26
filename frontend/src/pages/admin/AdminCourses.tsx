@@ -17,6 +17,8 @@ const AdminCourses: React.FC = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [total, setTotal] = useState(0);
+    const [publishedTotal, setPublishedTotal] = useState(0);
+    const [draftTotal, setDraftTotal] = useState(0);
     const LIMIT = 10;
 
     const [step, setStep] = useState<1 | 2>(1);
@@ -33,12 +35,14 @@ const AdminCourses: React.FC = () => {
         setIsLoading(true);
         try {
             const [courseData, teacherData] = await Promise.all([
-                courseApi.getCoursesPaginated(page, LIMIT),
+                courseApi.getAdminCourses(page, LIMIT),
                 teacherApi.getAllTeachers()
             ]);
             setCourses(courseData.data);
             setTotalPages(courseData.totalPages);
             setTotal(courseData.total);
+            setPublishedTotal(courseData.publishedTotal);
+            setDraftTotal(courseData.draftTotal);
             setTeachers(teacherData);
         } catch (error) {
             console.error("Lỗi:", error);
@@ -235,7 +239,7 @@ const AdminCourses: React.FC = () => {
                                         {course.status === 'published' ? (
                                             <span className="inline-flex px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">Hiển thị</span>
                                         ) : (
-                                            <span className="inline-flex px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">Đang ẩn</span>
+                                            <span className="inline-flex px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">Bản nháp</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-4">
@@ -255,7 +259,7 @@ const AdminCourses: React.FC = () => {
                 </table>
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-4 px-6 py-4 border-t border-slate-200 bg-slate-50">
                     <span className="text-sm text-slate-600">
-                        Tổng {total} khóa học
+                        {`Tổng ${total} khóa học (${publishedTotal} đang hiển thị, ${draftTotal} bản nháp)`}
                     </span>
                     <div className="flex items-center gap-2">
                         <button

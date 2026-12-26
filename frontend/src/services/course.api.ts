@@ -132,6 +132,14 @@ export const courseApi = {
     return unwrapData<{ data: Course[]; total: number; page: number; limit: number; totalPages: number }>(response);
   },
 
+  // Danh sách cho Admin: gồm cả bản nháp do giảng viên tạo.
+  getAdminCourses: async (page = 1, limit = 10) => {
+    const response = await apiClient.get('/admin/courses', {
+      params: { page, limit }
+    });
+    return unwrapData<{ data: Course[]; total: number; publishedTotal: number; draftTotal: number; page: number; limit: number; totalPages: number }>(response);
+  },
+
   getCourseById: async (id: string | number): Promise<Course> => {
     const response = await apiClient.get(`/courses/${id}`);
     const course = unwrapData<Course>(response);

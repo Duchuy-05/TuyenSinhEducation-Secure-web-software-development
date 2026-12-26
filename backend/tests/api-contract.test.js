@@ -201,7 +201,8 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
   ],
   "upload.router.js": [
     "POST /upload/avatar",
-    "POST /upload/course-image"
+    "POST /upload/course-image",
+    "POST /upload/course-video"
   ],
   "user.router.js": [
     "GET /users",
@@ -406,6 +407,11 @@ test('all registered routes enforce their declared authentication and roles', as
   [
     "GET",
     "/api/admin/dashboard/stats",
+    "admin"
+  ],
+  [
+    "GET",
+    "/api/admin/courses",
     "admin"
   ],
   [
@@ -617,6 +623,11 @@ test('all registered routes enforce their declared authentication and roles', as
     "POST",
     "/api/upload/course-image",
     "auth"
+  ],
+  [
+    "POST",
+    "/api/upload/course-video",
+    "staff"
   ],
   [
     "GET",

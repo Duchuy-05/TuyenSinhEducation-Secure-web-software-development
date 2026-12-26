@@ -42,6 +42,15 @@ async function getMine(req, res) {
   );
 }
 
+// Toàn bộ khóa học cho trang quản trị, gồm cả bản nháp của giảng viên.
+async function getAdminPage(req, res) {
+  const { page, limit } = req.validated.query;
+  const result = await service.findAdminPage(page, limit, getActor(req));
+  return res.status(200).json(
+    successHandler(200, 'Lấy danh sách khóa học thành công', result),
+  );
+}
+
 // Tạo khóa học mới.
 async function create(req, res) {
   const result = await service.create(req.validated.body, getActor(req));
@@ -129,6 +138,7 @@ module.exports = {
   getAll,
   getMine,
   getPaginated,
+  getAdminPage,
   getOne,
   create,
   update,

@@ -398,3 +398,49 @@ test('staged HTTP class endpoints persist and hydrate Mongo records', { skip: !p
     await mongoose.disconnect();
   }
 });
+
+test('unpublish and republish keep the newest course version', { skip: !process.env.LEARNING_MONGODB_URI && 'LEARNING_MONGODB_URI is not configured' }, async () => {
+  const mongoose = require('mongoose');
+  const Counter = require('../src/models/counter.model');
+  const Teacher = require('../src/models/teacher.model');
+  const Course = require('../src/models/course.model');
+  const ids = require('../src/services/id.service');
+  const service = require('../src/services/course.service');
+  const base = Date.now();
+  const actor = { id: base + 1, role: 'teacher' };
+  const groups = [];
+  await mongoose.connect(process.env.LEARNING_MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
+  const versions = async group => (await Course.find({ courseGroupId: group }).sort({ id: 1 }).lean()).map(item => `${item.title}:${item.status}`);
+  try {
+    await Teacher.create({ id: base, userId: base + 1, fullName: 'Teacher' });
+    await ids.initializeCounter('courses', base);
+    // Gỡ bản đã xuất bản lần hai rồi đăng lại: phải là bản mới.
+    const first = (await service.createDraft('Old', actor)).courseGroupId; groups.push(first);
+    await service.publishDraft(first, actor);
+    await service.updateDraft(first, { title: 'New' }, actor);
+    await service.publishDraft(first, actor);
+    await service.unpublish(first, actor);
+    assert.deepEqual(await versions(first), ['Old:archived', 'New:draft']);
+    await service.publishDraft(first, actor);
+    assert.deepEqual(await versions(first), ['Old:archived', 'New:published']);
+    // Gỡ khi đang có bản nháp mới hơn: giữ bản nháp, danh sách của giảng viên cũng hiện bản nháp.
+    const second = (await service.createDraft('Live', actor)).courseGroupId; groups.push(second);
+    await service.publishDraft(second, actor);
+    await service.updateDraft(second, { title: 'Editing' }, actor);
+    await service.unpublish(second, actor);
+    assert.deepEqual(await versions(second), ['Live:archived', 'Editing:draft']);
+    assert.equal((await service.findMine(actor)).find(item => item.courseGroupId === second).title, 'Editing');
+    // Dữ liệu đã hỏng từ lỗi cũ (nhiều bản nháp): đăng bản mới nhất, không để sót bản nháp cũ.
+    const third = `learning-${base}`; groups.push(third);
+    await Course.create([{ id: base + 500, teacherId: base, courseGroupId: third, title: 'Old', status: 'draft' }]);
+    await Course.create([{ id: base + 501, teacherId: base, courseGroupId: third, title: 'New', status: 'draft' }]);
+    await service.publishDraft(third, actor);
+    assert.deepEqual(await versions(third), ['Old:archived', 'New:published']);
+    assert.equal((await service.getDraft(third, actor)).title, 'New');
+  } finally {
+    await Course.deleteMany({ courseGroupId: { $in: groups } });
+    await Teacher.deleteOne({ id: base });
+    await Counter.deleteOne({ _id: 'courses' });
+    await mongoose.disconnect();
+  }
+});

@@ -162,12 +162,18 @@ async function unpublish(courseGroupId, actor) {
   return { courseGroupId, status: 'draft' };
 }
 
+// Một khóa học có nhiều phiên bản chung courseGroupId: chỉ giữ bản ghi đầu tiên (theo $sort phía trước) của mỗi nhóm.
+// Dữ liệu cũ không có courseGroupId thì mỗi bản ghi là một khóa học riêng.
+const FIRST_PER_GROUP = [
+  { $group: { _id: { group: { $ifNull: ['$courseGroupId', null] }, id: { $cond: [{ $eq: [{ $ifNull: ['$courseGroupId', null] }, null] }, '$id', null] } }, course: { $first: '$$ROOT' } } },
+  { $replaceRoot: { newRoot: '$course' } },
+];
+
 function publishedPipeline() {
   return [
     { $match: { status: 'published' } },
     { $sort: { createdAt: -1, id: -1 } },
-    { $group: { _id: { group: { $ifNull: ['$courseGroupId', null] }, id: { $cond: [{ $eq: [{ $ifNull: ['$courseGroupId', null] }, null] }, '$id', null] } }, course: { $first: '$$ROOT' } } },
-    { $replaceRoot: { newRoot: '$course' } },
+    ...FIRST_PER_GROUP,
     { $sort: { createdAt: -1, id: -1 } },
   ];
 }
@@ -201,6 +207,31 @@ async function findPublishedPage(pageValue, limitValue) {
   };
 }
 
+// Danh sách cho trang quản trị: gồm cả bản nháp do giảng viên tạo, mỗi khóa học tính một lần.
+// Khóa học đang hiển thị được đại diện bằng bản published dù giảng viên đang sửa một bản nháp mới hơn.
+async function findAdminPage(pageValue, limitValue, actor) {
+  if (actor?.role !== 'admin') throw new AppError(403, 'Không có quyền truy cập');
+  const { page, limit } = parsePagination(pageValue, limitValue);
+  const [result] = await Course.aggregate([
+    { $match: { status: { $in: ['published', 'draft'] } } },
+    { $project: { courseData: 0, blocks: 0 } },
+    { $addFields: { isDraft: { $eq: ['$status', 'draft'] } } },
+    { $sort: { isDraft: 1, createdAt: -1, id: -1 } },
+    ...FIRST_PER_GROUP,
+    { $sort: { createdAt: -1, id: -1 } },
+    { $facet: {
+      data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+      count: [{ $group: { _id: null, total: { $sum: 1 }, drafts: { $sum: { $cond: ['$isDraft', 1, 0] } } } }],
+    } },
+  ]);
+  const { total = 0, drafts = 0 } = result.count[0] || {};
+  const byId = await loadTeachers(result.data);
+  return {
+    data: result.data.map(course => serializeCourse({ ...course, teacher: byId.get(course.teacherId) || null })),
+    total, publishedTotal: total - drafts, draftTotal: drafts, page, limit, totalPages: Math.ceil(total / limit),
+  };
+}
+
 async function findPublishedDetail(filter) {
   const course = await Course.findOne({ ...filter, status: 'published' }).sort({ createdAt: -1, id: -1 }).lean();
   if (!course) return null;
@@ -219,11 +250,10 @@ async function findMine(actor) {
   const courses = await Course.aggregate([
     { $match: { teacherId } },
     { $sort: { updatedAt: -1, createdAt: -1, id: -1 } },
-    { $group: { _id: { group: { $ifNull: ['$courseGroupId', null] }, id: { $cond: [{ $eq: [{ $ifNull: ['$courseGroupId', null] }, null] }, '$id', null] } }, course: { $first: '$$ROOT' } } },
-    { $replaceRoot: { newRoot: '$course' } },
+    ...FIRST_PER_GROUP,
     { $sort: { updatedAt: -1, createdAt: -1, id: -1 } },
   ]);
   return courses.map(serializeCourse);
 }
 
-module.exports = { create, update, remove, createDraft, getDraft, updateDraft, publishDraft, unpublish, findPublished, findPublishedPage, findPublishedById, findPublishedByGroup, findMine, requireCourseAccess };
+module.exports = { create, update, remove, createDraft, getDraft, updateDraft, publishDraft, unpublish, findPublished, findPublishedPage, findAdminPage, findPublishedById, findPublishedByGroup, findMine, requireCourseAccess };

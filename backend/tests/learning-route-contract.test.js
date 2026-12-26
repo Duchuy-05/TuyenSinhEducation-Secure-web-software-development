@@ -18,7 +18,8 @@ const routes = {
     "GET /courses/:id",
     "POST /courses",
     "PUT /courses/:id",
-    "DELETE /courses/:id"
+    "DELETE /courses/:id",
+    "GET /admin/courses"
   ],
   "class": [
     "GET /classes",
