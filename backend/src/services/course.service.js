@@ -10,6 +10,9 @@ const { randomUUID } = require('node:crypto');
 const ids = require('./id.service');
 const { AppError } = require('../utils/app-error');
 const { serialize } = require('../serializers');
+const { getPayOS: createPayOS } = require('../config/payos.config');
+const { cancelPendingPayment } = require('./payment-cancel.service');
+const { findPublishedVersion, getVersionIds } = require('./course-version.service');
 const { serializeCourse } = require('../serializers/learning.serializer');
 const { parsePagination } = require('../security/inputValidation');
 
@@ -56,17 +59,30 @@ async function update(id, data, actor) {
 // - Chặn (409) nếu đã có thanh toán thành công (status 'paid'): tiền đã nhận, không được xóa mất dữ liệu.
 // - Giáo trình (syllabus) là nội dung thuộc khóa học nên bị xóa theo.
 // - Đăng ký (registration) được giữ lại nhưng bỏ liên kết courseId.
-async function removeVersions(versionIds) {
-  const linked = { courseId: { $in: versionIds } };
-  if (await LearningClass.exists(linked)) {
+// - Link thanh toán đang chờ được hủy trên PayOS trước, để không ai trả tiền cho khóa học đã xóa.
+async function assertRemovable(linked, options) {
+  if (await LearningClass.exists(linked, options)) {
     throw new AppError(409, 'Không thể xóa khóa học đang có lớp học');
   }
-  if (await Payment.exists({ ...linked, status: 'paid' })) {
+  if (await Payment.exists({ ...linked, status: 'paid' }, options)) {
     throw new AppError(409, 'Không thể xóa khóa học đã có giao dịch thanh toán');
+  }
+}
+
+async function removeVersions(versionIds, { getPayOS = createPayOS } = {}) {
+  const linked = { courseId: { $in: versionIds } };
+  const busy = () => new AppError(409, 'Có học viên đang thanh toán khóa học này, chưa thể xóa. Vui lòng thử lại sau');
+  await assertRemovable(linked);
+  const pending = await Payment.find({ ...linked, status: 'pending' });
+  for (const payment of pending) {
+    if (!await cancelPendingPayment(payment, getPayOS(), 'Khóa học đã bị xóa')) throw busy();
   }
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
+      // Kiểm tra lại trong transaction: có thể vừa phát sinh lớp học hoặc đơn mới.
+      await assertRemovable(linked, { session });
+      if (await Payment.exists({ ...linked, status: 'pending' }, { session })) throw busy();
       await Syllabus.deleteMany(linked, { session });
       await Registration.updateMany(linked, { $unset: { courseId: '' } }, { session });
       await Course.deleteMany({ id: { $in: versionIds } }, { session });
@@ -75,20 +91,19 @@ async function removeVersions(versionIds) {
 }
 
 // Admin xóa khóa học: xóa cả nhóm phiên bản, không để sót bản cũ ở trang giảng viên.
-async function remove(id, actor) {
+async function remove(id, actor, options) {
   if (!actor || actor.role !== 'admin') throw new AppError(403, 'Không có quyền xóa khóa học');
   const course = await Course.findOne({ id });
   if (!course) throw new AppError(404, 'Không tìm thấy khóa học');
-  // Dữ liệu cũ không có courseGroupId thì mỗi bản ghi là một khóa học riêng.
-  await removeVersions(course.courseGroupId ? await Course.distinct('id', { courseGroupId: course.courseGroupId }) : [id]);
+  await removeVersions(await getVersionIds(course), options);
 }
 
 // Giảng viên xóa khóa học của chính mình, cùng quy tắc với admin.
-async function removeDraftGroup(courseGroupId, actor) {
+async function removeDraftGroup(courseGroupId, actor, options) {
   const teacherId = await teacherForDraft(actor);
   const versionIds = await Course.distinct('id', { courseGroupId, teacherId });
   if (!versionIds.length) throw new AppError(404, 'Không tìm thấy khóa học hoặc bạn không có quyền');
-  await removeVersions(versionIds);
+  await removeVersions(versionIds, options);
 }
 
 async function teacherForDraft(actor) {
@@ -279,7 +294,13 @@ async function findPublishedDetail(filter) {
   return serializeCourse({ ...course, teacher, syllabus });
 }
 
-async function findPublishedById(id) { return findPublishedDetail({ id }); }
+async function findPublishedById(id) {
+  const detail = await findPublishedDetail({ id });
+  if (detail) return detail;
+  // Link cũ trỏ tới phiên bản đã thay thế: trả về phiên bản đang xuất bản.
+  const current = await findPublishedVersion(id);
+  return current ? findPublishedDetail({ id: current.id }) : null;
+}
 async function findPublishedByGroup(courseGroupId) { return findPublishedDetail({ courseGroupId }); }
 
 // Khóa học của giảng viên, mỗi khóa một dòng: ưu tiên bản nháp đang sửa (giống getDraft),

@@ -1,5 +1,5 @@
 const service = require('../services/course.service');
-const { serializeCourse } = require('../serializers/learning.serializer');
+const { serializeCourseContent } = require('../serializers/learning.serializer');
 const { successHandler } = require('../utils/response-handler');
 const { getActor } = require('../utils/actor');
 const { AppError } = require('../utils/app-error');
@@ -55,7 +55,7 @@ async function getAdminPage(req, res) {
 async function create(req, res) {
   const result = await service.create(req.validated.body, getActor(req));
   return res.status(201).json(
-    successHandler(201, 'Tạo khóa học thành công', serializeCourse(result)),
+    successHandler(201, 'Tạo khóa học thành công', serializeCourseContent(result)),
   );
 }
 
@@ -67,7 +67,7 @@ async function update(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Cập nhật khóa học thành công', serializeCourse(result)),
+    successHandler(200, 'Cập nhật khóa học thành công', serializeCourseContent(result)),
   );
 }
 
@@ -85,7 +85,7 @@ async function remove(req, res) {
 async function createDraft(req, res) {
   const result = await service.createDraft(req.validated.body.title, getActor(req));
   return res.status(201).json(
-    successHandler(201, 'Tạo bản nháp thành công', serializeCourse(result)),
+    successHandler(201, 'Tạo bản nháp thành công', serializeCourseContent(result)),
   );
 }
 
@@ -96,7 +96,7 @@ async function getDraft(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Lấy bản nháp thành công', serializeCourse(result)),
+    successHandler(200, 'Lấy bản nháp thành công', serializeCourseContent(result)),
   );
 }
 
@@ -108,7 +108,7 @@ async function updateDraft(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Cập nhật bản nháp thành công', serializeCourse(result)),
+    successHandler(200, 'Cập nhật bản nháp thành công', serializeCourseContent(result)),
   );
 }
 
@@ -119,7 +119,7 @@ async function publish(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Xuất bản khóa học thành công', serializeCourse(result)),
+    successHandler(200, 'Xuất bản khóa học thành công', serializeCourseContent(result)),
   );
 }
 

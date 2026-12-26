@@ -14,6 +14,7 @@ function stubModels(overrides) {
   const targets = {
     findOne: [Course, 'findOne'],
     versions: [Course, 'distinct'],
+    pendingPayments: [Payment, 'find'],
     startSession: [require('mongoose'), 'startSession'],
     courseDelete: [Course, 'deleteMany'],
     classExists: [LearningClass, 'exists'],
@@ -28,7 +29,7 @@ function stubModels(overrides) {
     model[method] = async (...args) => {
       calls.push([name, args]);
       if (overrides[name]) return overrides[name](...args);
-      return name === 'startSession' ? SESSION : null;
+      return { startSession: SESSION, pendingPayments: [] }[name] ?? null;
     };
   }
   return {
@@ -76,7 +77,7 @@ test('course removal is blocked when a paid payment exists and deletes nothing',
     await assert.rejects(remove(5, { id: 1, role: 'admin' }), err => err.status === 409);
     // Kiểm tra đúng điều kiện: chỉ tìm giao dịch đã thanh toán của khóa học này.
     const paymentCheck = stub.calls.find(([name]) => name === 'paymentExists')[1];
-    assert.deepEqual(paymentCheck, [{ courseId: { $in: [5] }, status: 'paid' }]);
+    assert.deepEqual(paymentCheck, [{ courseId: { $in: [5] }, status: 'paid' }, undefined]);
     // Không được xóa giáo trình, bỏ liên kết đăng ký hay xóa khóa học khi bị chặn.
     const names = stub.calls.map(([name]) => name);
     assert.ok(!names.includes('syllabusDelete'));
@@ -94,11 +95,11 @@ test('admin removal deletes every version of the course group with its syllabi',
   try {
     await remove(5, { id: 1, role: 'admin' });
     const names = stub.calls.map(([name]) => name);
-    assert.deepEqual(names, ['findOne', 'versions', 'classExists', 'paymentExists', 'startSession', 'syllabusDelete', 'registrationUpdate', 'courseDelete']);
+    assert.deepEqual(names, ['findOne', 'versions', 'classExists', 'paymentExists', 'pendingPayments', 'startSession', 'classExists', 'paymentExists', 'paymentExists', 'syllabusDelete', 'registrationUpdate', 'courseDelete']);
     const args = name => stub.calls.find(([called]) => called === name)[1];
     const options = { session: SESSION };
     assert.deepEqual(args('versions'), ['id', { courseGroupId: 'g' }]);
-    assert.deepEqual(args('classExists'), [{ courseId: { $in: [4, 5, 6] } }]);
+    assert.deepEqual(args('classExists')[0], { courseId: { $in: [4, 5, 6] } });
     assert.deepEqual(args('syllabusDelete'), [{ courseId: { $in: [4, 5, 6] } }, options]);
     assert.deepEqual(args('registrationUpdate'), [{ courseId: { $in: [4, 5, 6] } }, { $unset: { courseId: '' } }, options]);
     assert.deepEqual(args('courseDelete'), [{ id: { $in: [4, 5, 6] } }, options]);

@@ -2,6 +2,8 @@ const Payment = require('../models/payment.model');
 const User = require('../models/user.model');
 const Course = require('../models/course.model');
 const { getNextId } = require('./id.service');
+const { cancelPendingPayment } = require('./payment-cancel.service');
+const { findPublishedVersion, getVersionIds } = require('./course-version.service');
 const { AppError } = require('../utils/app-error');
 
 function requireNumericId(value) {
@@ -11,20 +13,28 @@ function requireNumericId(value) {
 async function createCoursePaymentLink(userId, courseId, { payos, frontendUrl }) {
   requireNumericId(userId);
   requireNumericId(courseId);
-  const [user, course] = await Promise.all([
+  const [user, exactCourse] = await Promise.all([
     User.findOne({ id: userId }),
     Course.findOne({ id: courseId, status: 'published' }),
   ]);
+  // Id trên link cũ có thể thuộc phiên bản đã thay thế: thanh toán cho phiên bản đang xuất bản.
+  const course = exactCourse || (user && await findPublishedVersion(courseId));
   if (!user || !course) throw new AppError(404, 'Không tìm thấy người dùng hoặc khóa học');
   const amount = course.discountPrice ?? course.price;
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new AppError(400, 'Giá khóa học không hợp lệ');
+  courseId = course.id;
+  const ofCourse = { userId, courseId: { $in: await getVersionIds(course) } };
   // Import chỉ được chạy khi dừng ghi; đơn cũ chưa được đối soát không có khóa activeKey đáng tin cậy.
-  if (await Payment.exists({ userId, courseId, legacyImported: { $ne: false } })) throw new AppError(409, 'Đơn cũ cần đối soát trước khi tạo thanh toán');
-  if (await Payment.exists({ userId, courseId, status: 'paid' })) throw new AppError(409, 'Khóa học đã được thanh toán');
+  if (await Payment.exists({ ...ofCourse, legacyImported: { $ne: false } })) throw new AppError(409, 'Đơn cũ cần đối soát trước khi tạo thanh toán');
+  if (await Payment.exists({ ...ofCourse, status: 'paid' })) throw new AppError(409, 'Khóa học đã được thanh toán');
 
-  const activeKey = `${userId}:${courseId}`;
-  const existing = await Payment.findOne({ userId, courseId, status: 'pending' }).sort({ createdAt: -1, id: -1 });
-  if (existing) {
+  const activeKey = `${userId}:${course.courseGroupId || courseId}`;
+  const existing = await Payment.findOne({ ...ofCourse, status: 'pending' }).sort({ createdAt: -1, id: -1 });
+  // Giá đã đổi: hủy link giá cũ rồi tạo link mới, để học viên không trả sai giá hoặc trả hai lần.
+  const isRepriced = existing?.linkState === 'ready' && existing.amount !== amount;
+  if (isRepriced) {
+    if (!await cancelPendingPayment(existing, payos, 'Khóa học đã đổi giá')) throw new AppError(409, 'Đơn thanh toán đang chờ đối soát');
+  } else if (existing) {
     const isUsable = existing.checkoutUrl && existing.qrCodeUrl &&
       (!existing.paymentLinkExpiresAt || existing.paymentLinkExpiresAt > new Date());
     if (isUsable) return existing;

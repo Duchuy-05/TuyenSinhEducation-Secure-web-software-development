@@ -1,19 +1,9 @@
-const { PayOS } = require('@payos/node');
 const payment = require('../services/payment.service');
 const webhook = require('../services/payment-webhook.service');
 const { serializePayment } = require('../serializers/commerce.serializer');
-const { getRequiredEnvValue } = require('../config/env');
+const { getPayOS } = require('../config/payos.config');
 const { successHandler } = require('../utils/response-handler');
 const { getActor } = require('../utils/actor');
-
-// Tạo client PayOS mỗi lần gọi, đọc khóa từ biến môi trường lúc chạy.
-function getPayOS() {
-  return new PayOS({
-    clientId: getRequiredEnvValue('PAYOS_CLIENT_ID'),
-    apiKey: getRequiredEnvValue('PAYOS_API_KEY'),
-    checksumKey: getRequiredEnvValue('PAYOS_CHECKSUM_KEY'),
-  });
-}
 
 // Tạo link/QR thanh toán cho một khóa học (yêu cầu đăng nhập).
 async function createLink(req, res) {

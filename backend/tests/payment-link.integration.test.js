@@ -37,8 +37,9 @@ test('payment link creation persists its identity before calling the provider an
     let attempts = 0;
     const timeoutProvider = { paymentRequests: { create: async () => { attempts++; throw new Error('timeout'); } } };
     await assert.rejects(createCoursePaymentLink(base, base + 2, { payos: timeoutProvider, frontendUrl: 'https://test.invalid' }), error => error.status === 503);
-    await assert.rejects(createCoursePaymentLink(base, base + 2, { payos: timeoutProvider, frontendUrl: 'https://test.invalid' }), error => error.status === 409);
-    assert.equal(attempts, 1);
+    await assert.rejects(createCoursePaymentLink(base, base + 2, { payos: timeoutProvider, frontendUrl: 'https://test.invalid' }), error => error.status === 503);
+    // Đơn lỗi nhả activeKey nên học viên được thử lại ngay.
+    assert.equal(attempts, 2);
     const pending = await Payment.findOne({ userId: base, courseId: base + 2 });
     assert.equal(pending.linkState, 'unknown');
     const reconciled = await reconcilePaymentLink(pending.orderCode, { role: 'admin' }, { payos: { paymentRequests: { get: async orderCode => ({ orderCode, amount: 20000, amountPaid: 0, status: 'PENDING' }) } } });
