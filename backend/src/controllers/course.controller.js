@@ -123,6 +123,14 @@ async function publish(req, res) {
   );
 }
 
+// Giảng viên xóa khóa học của mình. Service trả 409 nếu còn lớp học hoặc đã có thanh toán.
+async function removeDraft(req, res) {
+  await service.removeDraftGroup(req.validated.courseGroupId, getActor(req));
+  return res.status(200).json(
+    successHandler(200, 'Xóa khóa học thành công', null),
+  );
+}
+
 // Gỡ khóa học khỏi trạng thái công khai.
 async function unpublish(req, res) {
   const result = await service.unpublish(
@@ -146,6 +154,7 @@ module.exports = {
   createDraft,
   getDraft,
   updateDraft,
+  removeDraft,
   publish,
   unpublish,
 };

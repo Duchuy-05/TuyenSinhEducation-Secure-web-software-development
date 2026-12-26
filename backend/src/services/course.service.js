@@ -51,27 +51,44 @@ async function update(id, data, actor) {
   return course.save();
 }
 
-// Xóa khóa học. Quy tắc:
+// Xóa mọi phiên bản của một khóa học. Quy tắc (xét trên tất cả phiên bản):
 // - Chặn (409) nếu còn lớp học liên kết.
 // - Chặn (409) nếu đã có thanh toán thành công (status 'paid'): tiền đã nhận, không được xóa mất dữ liệu.
 // - Giáo trình (syllabus) là nội dung thuộc khóa học nên bị xóa theo.
 // - Đăng ký (registration) được giữ lại nhưng bỏ liên kết courseId.
-async function remove(id, actor) {
-  if (!actor || actor.role !== 'admin') throw new AppError(403, 'Không có quyền xóa khóa học');
-
-  const course = await Course.findOne({ id });
-  if (!course) throw new AppError(404, 'Không tìm thấy khóa học');
-
-  if (await LearningClass.exists({ courseId: id })) {
+async function removeVersions(versionIds) {
+  const linked = { courseId: { $in: versionIds } };
+  if (await LearningClass.exists(linked)) {
     throw new AppError(409, 'Không thể xóa khóa học đang có lớp học');
   }
-  if (await Payment.exists({ courseId: id, status: 'paid' })) {
+  if (await Payment.exists({ ...linked, status: 'paid' })) {
     throw new AppError(409, 'Không thể xóa khóa học đã có giao dịch thanh toán');
   }
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await Syllabus.deleteMany(linked, { session });
+      await Registration.updateMany(linked, { $unset: { courseId: '' } }, { session });
+      await Course.deleteMany({ id: { $in: versionIds } }, { session });
+    });
+  } finally { await session.endSession(); }
+}
 
-  await Syllabus.deleteMany({ courseId: id });
-  await Registration.updateMany({ courseId: id }, { $unset: { courseId: '' } });
-  await Course.deleteOne({ id });
+// Admin xóa khóa học: xóa cả nhóm phiên bản, không để sót bản cũ ở trang giảng viên.
+async function remove(id, actor) {
+  if (!actor || actor.role !== 'admin') throw new AppError(403, 'Không có quyền xóa khóa học');
+  const course = await Course.findOne({ id });
+  if (!course) throw new AppError(404, 'Không tìm thấy khóa học');
+  // Dữ liệu cũ không có courseGroupId thì mỗi bản ghi là một khóa học riêng.
+  await removeVersions(course.courseGroupId ? await Course.distinct('id', { courseGroupId: course.courseGroupId }) : [id]);
+}
+
+// Giảng viên xóa khóa học của chính mình, cùng quy tắc với admin.
+async function removeDraftGroup(courseGroupId, actor) {
+  const teacherId = await teacherForDraft(actor);
+  const versionIds = await Course.distinct('id', { courseGroupId, teacherId });
+  if (!versionIds.length) throw new AppError(404, 'Không tìm thấy khóa học hoặc bạn không có quyền');
+  await removeVersions(versionIds);
 }
 
 async function teacherForDraft(actor) {
@@ -183,8 +200,9 @@ async function unpublish(courseGroupId, actor) {
 
 // Một khóa học có nhiều phiên bản chung courseGroupId: chỉ giữ bản ghi đầu tiên (theo $sort phía trước) của mỗi nhóm.
 // Dữ liệu cũ không có courseGroupId thì mỗi bản ghi là một khóa học riêng.
+const GROUP_KEY = { group: { $ifNull: ['$courseGroupId', null] }, id: { $cond: [{ $eq: [{ $ifNull: ['$courseGroupId', null] }, null] }, '$id', null] } };
 const FIRST_PER_GROUP = [
-  { $group: { _id: { group: { $ifNull: ['$courseGroupId', null] }, id: { $cond: [{ $eq: [{ $ifNull: ['$courseGroupId', null] }, null] }, '$id', null] } }, course: { $first: '$$ROOT' } } },
+  { $group: { _id: GROUP_KEY, course: { $first: '$$ROOT' } } },
   { $replaceRoot: { newRoot: '$course' } },
 ];
 
@@ -264,15 +282,19 @@ async function findPublishedDetail(filter) {
 async function findPublishedById(id) { return findPublishedDetail({ id }); }
 async function findPublishedByGroup(courseGroupId) { return findPublishedDetail({ courseGroupId }); }
 
+// Khóa học của giảng viên, mỗi khóa một dòng: ưu tiên bản nháp đang sửa (giống getDraft),
+// kèm isPublished cho biết học viên có đang thấy khóa học hay không.
 async function findMine(actor) {
   const teacherId = await teacherForDraft(actor);
   const courses = await Course.aggregate([
-    { $match: { teacherId } },
-    { $sort: { updatedAt: -1, createdAt: -1, id: -1 } },
-    ...FIRST_PER_GROUP,
+    { $match: { teacherId, status: { $ne: 'archived' } } },
+    { $addFields: { isDraft: { $eq: ['$status', 'draft'] }, isPublished: { $eq: ['$status', 'published'] } } },
+    { $sort: { isDraft: -1, createdAt: -1, id: -1 } },
+    { $group: { _id: GROUP_KEY, course: { $first: '$$ROOT' }, isPublished: { $max: '$isPublished' } } },
+    { $replaceRoot: { newRoot: { $mergeObjects: ['$course', { isPublished: '$isPublished' }] } } },
     { $sort: { updatedAt: -1, createdAt: -1, id: -1 } },
   ]);
-  return courses.map(serializeCourse);
+  return courses.map(course => ({ ...serializeCourse(course), isPublished: Boolean(course.isPublished) }));
 }
 
-module.exports = { create, update, remove, createDraft, getDraft, updateDraft, publishDraft, unpublish, findPublished, findPublishedPage, findAdminPage, findPublishedById, findPublishedByGroup, findMine, requireCourseAccess };
+module.exports = { create, update, remove, removeDraftGroup, createDraft, getDraft, updateDraft, publishDraft, unpublish, findPublished, findPublishedPage, findAdminPage, findPublishedById, findPublishedByGroup, findMine, requireCourseAccess };

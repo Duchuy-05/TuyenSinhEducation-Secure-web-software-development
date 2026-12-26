@@ -53,6 +53,7 @@ router.post('/courses/draft', verifyToken, body(validators.validateCourseCreate)
 router.get('/courses/draft/:courseGroupId', verifyToken, course.getDraft);
 router.put('/courses/draft/:courseGroupId', verifyToken, body(validators.validateCourseUpdate), course.updateDraft);
 router.post('/courses/:courseGroupId/publish', verifyToken, course.publish);
+router.delete('/courses/draft/:courseGroupId', verifyToken, course.removeDraft);
 router.patch('/courses/draft/:courseGroupId/unpublish', verifyToken, course.unpublish);
 router.get('/courses', course.getAll);
 router.get('/courses/pagination', pagination, course.getPaginated);

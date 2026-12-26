@@ -242,3 +242,44 @@ describe('course builder autosave', () => {
     expect(apiClient.put).not.toHaveBeenCalled();
   });
 });
+
+describe('course outline editing', () => {
+  const state = () => useCourseStore.getState();
+  beforeEach(async () => {
+    drafts.A = async () => course('Khóa A', { l1: [{ id: 'b1', type: 'text', data: { content: 'x' } }] });
+    renderEditor();
+    await screen.findByDisplayValue('Khóa A');
+    fireEvent.click(screen.getByText('Chương 1'));
+  });
+  const click = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+
+  it('renames units and lessons', async () => {
+    vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true, value: ' Tên khác ' } as never);
+    await click('Đổi tên chương Chương 1');
+    expect(state().courseData[0].title).toBe('Tên khác');
+    await click('Đổi tên bài học Bài 1');
+    expect(state().courseData[0].items[0].title).toBe('Tên khác');
+    expect(state().activeLesson?.title).toBe('Tên khác');
+  });
+
+  it('deletes a lesson with its content only after confirmation', async () => {
+    vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false } as never);
+    await click('Xóa bài học Bài 1');
+    expect(state().courseData[0].items).toHaveLength(1);
+    vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
+    await click('Xóa bài học Bài 1');
+    expect(state().courseData[0].items).toHaveLength(0);
+    expect(state().blocksByLesson.l1).toBeUndefined();
+    expect(state().activeLesson).toBeNull();
+  });
+
+  it('deletes a unit with its lessons only after confirmation', async () => {
+    vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false } as never);
+    await click('Xóa chương Chương 1');
+    expect(state().courseData).toHaveLength(1);
+    vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
+    await click('Xóa chương Chương 1');
+    expect(state().courseData).toHaveLength(0);
+    expect(state().blocksByLesson).toEqual({});
+  });
+});

@@ -444,3 +444,76 @@ test('unpublish and republish keep the newest course version', { skip: !process.
     await mongoose.disconnect();
   }
 });
+
+test('teachers delete only their own unused courses and see live courses with pending edits', { skip: !process.env.LEARNING_MONGODB_URI && 'LEARNING_MONGODB_URI is not configured' }, async () => {
+  const mongoose = require('mongoose');
+  const Counter = require('../src/models/counter.model');
+  const Teacher = require('../src/models/teacher.model');
+  const Course = require('../src/models/course.model');
+  const Class = require('../src/models/class.model');
+  const Syllabus = require('../src/models/course-syllabus.model');
+  const Payment = require('../src/models/payment.model');
+  const Registration = require('../src/models/registration.model');
+  const ids = require('../src/services/id.service');
+  const service = require('../src/services/course.service');
+  const base = Date.now();
+  const actor = { id: base + 1, role: 'teacher' };
+  const other = { id: base + 3, role: 'teacher' };
+  const admin = { id: 1, role: 'admin' };
+  await mongoose.connect(process.env.LEARNING_MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
+  const republished = async () => {
+    const group = (await service.createDraft('Old', actor)).courseGroupId;
+    await service.updateDraft(group, { courseData: [{ title: 'Unit', items: [] }] }, actor);
+    const old = await service.publishDraft(group, actor);
+    await service.updateDraft(group, { title: 'New' }, actor);
+    return { group, oldId: old.id };
+  };
+  try {
+    await Teacher.create([{ id: base, userId: base + 1, fullName: 'Teacher' }]);
+    await Teacher.create([{ id: base + 2, userId: base + 3, fullName: 'Other' }]);
+    await ids.initializeCounter('courses', base);
+    await ids.initializeCounter('course_syllabuses', base);
+
+    const { group, oldId } = await republished();
+    const mine = async () => (await service.findMine(actor)).find(item => item.courseGroupId === group);
+    let item = await mine();
+    assert.deepEqual([item.title, item.status, item.isPublished], ['New', 'draft', true]);
+    await service.publishDraft(group, actor);
+    item = await mine();
+    assert.deepEqual([item.title, item.status, item.isPublished], ['New', 'published', true]);
+    await service.unpublish(group, actor);
+    item = await mine();
+    assert.deepEqual([item.status, item.isPublished], ['draft', false]);
+
+    await assert.rejects(service.removeDraftGroup(group, other), error => error.status === 404);
+    await assert.rejects(service.removeDraftGroup(group, { id: 9, role: 'student' }), error => error.status === 403);
+    // Lớp học và thanh toán gắn với phiên bản cũ vẫn phải chặn xóa.
+    await Class.collection.insertOne({ id: base, courseId: oldId });
+    await assert.rejects(service.removeDraftGroup(group, actor), error => error.status === 409);
+    await Class.collection.deleteOne({ id: base });
+    await Payment.collection.insertOne({ id: base, courseId: oldId, status: 'paid', orderCode: String(base) });
+    await assert.rejects(service.removeDraftGroup(group, actor), error => error.status === 409);
+    assert.equal(await Course.countDocuments({ courseGroupId: group }), 2);
+    await Payment.collection.deleteOne({ id: base });
+    await Registration.collection.insertOne({ id: base, courseId: oldId });
+    await service.removeDraftGroup(group, actor);
+    assert.equal(await Course.countDocuments({ courseGroupId: group }), 0);
+    assert.equal(await Syllabus.countDocuments({ courseId: { $gte: base } }), 0);
+    assert.equal((await Registration.findOne({ id: base }).lean()).courseId, undefined);
+    assert.equal(await mine(), undefined);
+
+    const second = await republished();
+    await service.remove(second.oldId, admin);
+    assert.equal(await Course.countDocuments({ courseGroupId: second.group }), 0);
+    // Khóa học admin đã xóa trước đây chỉ còn bản lưu trữ: không hiện thẻ hỏng cho giảng viên nữa.
+    await Course.create([{ id: base + 900, teacherId: base, courseGroupId: `leftover-${base}`, title: 'Leftover', status: 'archived' }]);
+    assert.deepEqual(await service.findMine(actor), []);
+  } finally {
+    await Course.deleteMany({ teacherId: base });
+    await Syllabus.deleteMany({ courseId: { $gte: base } });
+    for (const Model of [Class, Payment, Registration]) await Model.collection.deleteOne({ id: base });
+    await Teacher.deleteMany({ id: { $in: [base, base + 2] } });
+    await Counter.deleteMany({ _id: { $in: ['courses', 'course_syllabuses'] } });
+    await mongoose.disconnect();
+  }
+});

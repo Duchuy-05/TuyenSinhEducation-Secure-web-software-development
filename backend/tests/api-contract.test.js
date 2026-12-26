@@ -385,6 +385,11 @@ test('all registered routes enforce their declared authentication and roles', as
     "auth"
   ],
   [
+    "DELETE",
+    "/api/courses/draft/1",
+    "auth"
+  ],
+  [
     "PATCH",
     "/api/courses/draft/1/unpublish",
     "auth"

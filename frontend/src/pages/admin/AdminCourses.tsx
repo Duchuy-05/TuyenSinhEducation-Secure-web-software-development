@@ -187,8 +187,8 @@ const AdminCourses: React.FC = () => {
                 await courseApi.deleteCourse(id);
                 alert("Xóa thành công!");
                 fetchData(currentPage);
-            } catch (error) {
-                alert("Không thể xóa khóa học này!");
+            } catch (error: any) {
+                alert(error?.response?.data?.message || "Không thể xóa khóa học này!");
             }
         }
     };

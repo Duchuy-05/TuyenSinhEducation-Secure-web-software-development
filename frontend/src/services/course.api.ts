@@ -246,6 +246,11 @@ export const instructorCourseApi = {
     return unwrapData<Course>(response);
   },
 
+  // Xóa khóa học của giảng viên (mọi phiên bản): DELETE /courses/draft/:courseGroupId
+  deleteCourse: async (courseGroupId: string): Promise<void> => {
+    await apiClient.delete(`/courses/draft/${courseGroupId}`);
+  },
+
   createChapter: async (courseGroupId: string, chapterTitle: string): Promise<Chapter> => {
     const response = await apiClient.post(`/courses/draft/${courseGroupId}/chapters`, { title: chapterTitle });
     return unwrapData<Chapter>(response);

@@ -229,7 +229,7 @@ test('lecturer list requires a teacher profile and restricts the query to it', a
   try {
     const list = await service.findMine({ id: 7, role: 'teacher' });
     assert.equal(list[0].id, 3);
-    assert.deepEqual(pipeline[0], { $match: { teacherId: 2 } });
+    assert.deepEqual(pipeline[0], { $match: { teacherId: 2, status: { $ne: 'archived' } } });
     await assert.rejects(service.findMine({ id: 7, role: 'student' }), error => error.status === 403);
   } finally { [Course.aggregate, Teacher.findOne] = originals; }
 });

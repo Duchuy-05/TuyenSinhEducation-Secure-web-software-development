@@ -249,6 +249,35 @@ export const useInstructorCourses = () => {
     }
   };
 
+  // Xóa hẳn khóa học (mọi phiên bản)
+  const handleDeleteCourse = async (course: CourseListItem) => {
+    const targetId = getNormalizedId(course);
+    const confirm = await Swal.fire({
+      title: 'Xóa khóa học?',
+      text: `"${course.title}" và toàn bộ nội dung bài học sẽ bị xóa vĩnh viễn, không thể khôi phục.${course.isPublished ? ' Học viên cũng sẽ không còn thấy khóa học này.' : ''}`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#94a3b8',
+      confirmButtonText: 'Xóa khóa học',
+      cancelButtonText: 'Hủy',
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'Đang xóa khóa học...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      await instructorCourseApi.deleteCourse(targetId);
+      updateLocalStoragePublished(targetId, false);
+      // Bỏ nội dung còn giữ trong trang soạn để không tự động lưu vào khóa học đã xóa.
+      if (useCourseStore.getState().loadedCourseId === targetId) useCourseStore.getState().resetStore();
+      await fetchCourses();
+      Swal.fire('Thành công!', 'Khóa học đã được xóa.', 'success');
+    } catch (error: any) {
+      console.error('Lỗi khi xóa khóa học:', error);
+      Swal.fire('Không thể xóa', error?.response?.data?.message || 'Vui lòng thử lại sau.', 'error');
+    }
+  };
+
   // Trang soạn khóa học tự tải dữ liệu. Không ghi vào store ở đây, vì store có thể còn thuộc về khóa học mở trước đó.
   const handleEditCourse = (courseGroupId: string) => {
     const targetId = getNormalizedId(courseGroupId);
@@ -267,5 +296,6 @@ export const useInstructorCourses = () => {
     handlePublish,
     handleUnpublish,
     handleEditCourse,
+    handleDeleteCourse,
   };
 };
