@@ -21,7 +21,7 @@ MongoDB không có file migration kiểu SQL. Thay vào đó:
 
 ---
 
-## 2. Danh sách collection (12)
+## 2. Danh sách collection (11)
 
 Mọi collection nghiệp vụ có trường số nguyên `id` (duy nhất, tự tăng bằng bộ đếm) bên cạnh `_id` của Mongo. Collection có `timestamps` tự có `createdAt`, `updatedAt`. Tất cả `__v` do Mongoose thêm, trừ `counters`.
 
@@ -59,10 +59,6 @@ Index: `{classId, userId}` unique (một người chỉ ghi danh một lần và
 ### schedules — `schedule.model.js`
 `id` (unique), `classId`, `sessionTitle`, `sessionNumber`, `startTime`, `endTime` (đều bắt buộc), `location`, `status` (`upcoming`/`ongoing`/`completed`, mặc định `upcoming`).
 
-### announcements — `announcement.model.js` (timestamps)
-`id` (unique), `classId`, `teacherId`, `title`, `content` (bắt buộc), `type` (`general`/`urgent`/`homework`, mặc định `general`), `isPinned` (mặc định `false`).
-Index: `{classId: 1, isPinned: -1, createdAt: -1, id: -1}`.
-
 ### posts — `post.model.js` (timestamps)
 `id` (unique), `title`, `slug` (**unique**), `content` (bắt buộc), `thumbnailUrl`, `shortDesc`, `authorName`, `status` (`draft`/`published`, mặc định `draft`).
 
@@ -85,7 +81,7 @@ Mongo không có khóa ngoại. Quan hệ lưu bằng trường `id` số (khôn
 
 - `courses.teacherId` → `teachers.id`; `teachers.userId` → `users.id`
 - `course_syllabuses.courseId`, `classes.courseId`, `payments.courseId`, `registrations.courseId` → `courses.id`
-- `classes.teacherId` → `teachers.id`; `schedules.classId`, `announcements.classId`, `class_enrollments.classId` → `classes.id`
+- `classes.teacherId` → `teachers.id`; `schedules.classId`, `class_enrollments.classId` → `classes.id`
 - `class_enrollments.userId`, `payments.userId`, `registrations.userId` → `users.id`
 - `registrations.paymentId` → `payments.id`
 
@@ -98,12 +94,12 @@ Vì không có ràng buộc ở tầng DB, khi xóa bản ghi cha phải xử l�
 Lệnh duy nhất để chuẩn bị database. Chạy trong `backend/`, bắt buộc truyền một trong hai cờ:
 
 ```bash
-npm run db:setup -- --dry-run   # chỉ đọc: in 12 collection và giá trị bộ đếm sẽ đặt, không ghi gì
+npm run db:setup -- --dry-run   # chỉ đọc: in 11 collection và giá trị bộ đếm sẽ đặt, không ghi gì
 npm run db:setup -- --execute   # thực hiện
 ```
 
 Script (`backend/scripts/setup-database.js`) đọc `MONGODB_URI` từ môi trường (URI phải có tên database) và làm 3 việc:
-1. Tạo đủ 12 collection nếu chưa có (`createCollection`).
+1. Tạo đủ 11 collection nếu chưa có (`createCollection`).
 2. Tạo các index khai báo trong model (`createIndexes`). **Không xóa** index đang có.
 3. Đặt bộ đếm cho 11 collection có trường `id` và cho `payment_order_codes`, bằng `id` (hoặc `orderCode`) lớn nhất hiện có, hoặc 0 nếu rỗng. Bộ đếm chỉ tăng, không bao giờ bị hạ.
 
@@ -128,7 +124,7 @@ Dùng `mongosh` hoặc MongoDB Compass:
 ```js
 use tuyensinh_education
 db.getCollectionNames().sort()
-// phải có đủ 12: announcements, class_enrollments, classes, counters,
+// phải có đủ 11: class_enrollments, classes, counters,
 // course_syllabuses, courses, payments, posts, registrations, schedules, teachers, users
 
 db.users.getIndexes()          // email_1 (unique), googleId_1 (unique, partial), id_1 (unique)
@@ -139,7 +135,7 @@ db.posts.getIndexes()          // id_1, slug_1 (unique)
 db.teachers.getIndexes()       // id_1, email_1 (partial), userId_1 (partial)
 ```
 
-Lưu ý: collection chỉ xuất hiện sau khi có dữ liệu hoặc sau khi model được nạp và tạo index. Trên Compass, 12 collection có mặt nghĩa là đủ.
+Lưu ý: collection chỉ xuất hiện sau khi có dữ liệu hoặc sau khi model được nạp và tạo index. Trên Compass, 11 collection có mặt nghĩa là đủ.
 
 ---
 
