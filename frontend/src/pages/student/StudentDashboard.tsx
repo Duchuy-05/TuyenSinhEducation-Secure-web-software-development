@@ -27,11 +27,6 @@ const StudentDashboard: React.FC = () => {
                         Hãy tiếp tục hành trình học tập tuyệt vời của bạn ngay hôm nay.
                     </p>
                 </div>
-                <div className="hidden md:block">
-                    <button className="bg-orange-50 text-[#E5664B] px-5 py-2.5 rounded-xl font-medium hover:bg-orange-100 transition-colors">
-                        Khám phá khóa học mới
-                    </button>
-                </div>
             </div>
 
             {/* Thống kê (Statistics Grid) */}
@@ -128,17 +123,6 @@ const StudentDashboard: React.FC = () => {
                     </div>
                 </div>
             )}
-
-            {/* Banner hoặc CTA Khác */}
-            <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl p-8 text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
-                <div>
-                    <h3 className="text-xl font-bold mb-2">Cần giúp đỡ trong quá trình học?</h3>
-                    <p className="text-orange-100 text-sm">Đội ngũ hỗ trợ của Đức Huy luôn sẵn sàng giải đáp thắc mắc của bạn.</p>
-                </div>
-                <button className="bg-white text-orange-600 px-6 py-3 rounded-xl font-bold hover:bg-orange-50 transition-colors whitespace-nowrap shadow-sm">
-                    Liên hệ Hỗ trợ
-                </button>
-            </div>
 
         </div>
     );

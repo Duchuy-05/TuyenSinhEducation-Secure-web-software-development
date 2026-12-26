@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-    Search, Heart, ShoppingCart, Menu, X,
+    Search, Menu, X,
     LayoutDashboard, BookOpen, Users,
     Award, Clock, Settings, LogOut, MessageSquare
 } from 'lucide-react';
@@ -158,20 +158,6 @@ const StudentLayout: React.FC = () => {
 
                     {/* Right: Actions & User */}
                     <div className="flex items-center gap-2 sm:gap-4">
-                        <nav className="hidden lg:flex items-center gap-6 mr-4 text-sm font-medium text-gray-600">
-                            <Link to="#" className="hover:text-[#E5664B] transition-colors">Doanh nghiệp</Link>
-                            <Link to="#" className="hover:text-[#E5664B] transition-colors">Hội viên</Link>
-                        </nav>
-
-                        <div className="flex items-center gap-1 sm:gap-2 border-r border-[#E5E7EB] pr-2 sm:pr-4">
-                            <button className="p-2 text-gray-500 hover:text-[#E5664B] hover:bg-orange-50 rounded-full transition-colors hidden sm:block">
-                                <Heart size={20} />
-                            </button>
-                            <button className="p-2 text-gray-500 hover:text-[#E5664B] hover:bg-orange-50 rounded-full transition-colors">
-                                <ShoppingCart size={20} />
-                            </button>
-                        </div>
-
                         {/* User Avatar & Info */}
                         <div className="pl-2 sm:pl-4 flex items-center">
                             {user ? (
