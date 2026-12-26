@@ -64,7 +64,9 @@ router.delete('/courses/:id', verifyToken, isAdmin, course.remove);
 router.get('/admin/courses', verifyToken, isAdmin, pagination, course.getAdminPage);
 
 router.get('/my-courses', verifyToken, myCourse.getAll);
+router.get('/my-courses/stats', verifyToken, myCourse.getStats);
 router.get('/my-courses/:id', verifyToken, myCourse.getContent);
+router.put('/my-courses/:id/progress', verifyToken, body(validators.validateLessonProgress), myCourse.updateProgress);
 router.post('/my-courses/:id/quiz-answers', verifyToken, body(validators.validateQuizAnswer), myCourse.checkQuiz);
 
 router.get('/classes', classes.getAll);

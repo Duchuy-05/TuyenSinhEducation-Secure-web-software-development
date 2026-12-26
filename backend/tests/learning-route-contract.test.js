@@ -22,7 +22,9 @@ const routes = {
     "DELETE /courses/:id",
     "GET /admin/courses",
     "GET /my-courses",
+    "GET /my-courses/stats",
     "GET /my-courses/:id",
+    "PUT /my-courses/:id/progress",
     "POST /my-courses/:id/quiz-answers"
   ],
   "class": [

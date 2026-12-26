@@ -21,9 +21,9 @@ MongoDB không có file migration kiểu SQL. Thay vào đó:
 
 ---
 
-## 2. Danh sách collection (10)
+## 2. Danh sách collection (11)
 
-Mọi collection nghiệp vụ có trường số nguyên `id` (duy nhất, tự tăng bằng bộ đếm) bên cạnh `_id` của Mongo. Collection có `timestamps` tự có `createdAt`, `updatedAt`. Tất cả `__v` do Mongoose thêm, trừ `counters`.
+Mọi collection nghiệp vụ có trường số nguyên `id` (duy nhất, tự tăng bằng bộ đếm) bên cạnh `_id` của Mongo. Collection có `timestamps` tự có `createdAt`, `updatedAt`. Tất cả `__v` do Mongoose thêm, trừ `counters`. Riêng `course_progress` không có `id` và bộ đếm.
 
 ### users — `user.model.js` (timestamps)
 | Trường | Kiểu | Ghi chú |
@@ -48,6 +48,10 @@ Index: `email` unique một phần (khi là chuỗi), `userId` unique một ph�
 
 ### course_syllabuses — `course-syllabus.model.js`
 `id` (unique), `courseId` (bắt buộc), `orderIndex` (mặc định 0), `title` (bắt buộc), `description`.
+
+### course_progress — `course-progress.model.js` (timestamps)
+`userId`, `courseKey` (bắt buộc; `courseGroupId`, hoặc `id` dạng chuỗi nếu khóa học không có nhóm), `lessonIds` (các bài học đã hoàn thành).
+Index: `{userId, courseKey}` unique.
 
 ### classes — `class.model.js`
 `id` (unique), `courseId`, `teacherId`, `className`, `startDate` (đều bắt buộc), `endDate`, `maxStudents` (≥ 1, mặc định 30), `status` (`upcoming`/`ongoing`/`completed`, mặc định `upcoming`).
@@ -79,7 +83,7 @@ Mongo không có khóa ngoại. Quan hệ lưu bằng trường `id` số (khôn
 - `courses.teacherId` → `teachers.id`; `teachers.userId` → `users.id`
 - `course_syllabuses.courseId`, `classes.courseId`, `payments.courseId`, `registrations.courseId` → `courses.id`
 - `classes.teacherId` → `teachers.id`; `class_enrollments.classId` → `classes.id`
-- `class_enrollments.userId`, `payments.userId`, `registrations.userId` → `users.id`
+- `class_enrollments.userId`, `course_progress.userId`, `payments.userId`, `registrations.userId` → `users.id`
 - `registrations.paymentId` → `payments.id`
 
 Vì không có ràng buộc ở tầng DB, khi xóa bản ghi cha phải xử lý bản ghi con trong code.
@@ -91,14 +95,14 @@ Vì không có ràng buộc ở tầng DB, khi xóa bản ghi cha phải xử l�
 Lệnh duy nhất để chuẩn bị database. Chạy trong `backend/`, bắt buộc truyền một trong hai cờ:
 
 ```bash
-npm run db:setup -- --dry-run   # chỉ đọc: in 10 collection và giá trị bộ đếm sẽ đặt, không ghi gì
+npm run db:setup -- --dry-run   # chỉ đọc: in 11 collection và giá trị bộ đếm sẽ đặt, không ghi gì
 npm run db:setup -- --execute   # thực hiện
 ```
 
 Script (`backend/scripts/setup-database.js`) đọc `MONGODB_URI` từ môi trường (URI phải có tên database) và làm 3 việc:
-1. Tạo đủ 10 collection nếu chưa có (`createCollection`).
+1. Tạo đủ 11 collection nếu chưa có (`createCollection`).
 2. Tạo các index khai báo trong model (`createIndexes`). **Không xóa** index đang có.
-3. Đặt bộ đếm cho 11 collection có trường `id` và cho `payment_order_codes`, bằng `id` (hoặc `orderCode`) lớn nhất hiện có, hoặc 0 nếu rỗng. Bộ đếm chỉ tăng, không bao giờ bị hạ.
+3. Đặt bộ đếm cho 9 collection có trường `id` và cho `payment_order_codes`, bằng `id` (hoặc `orderCode`) lớn nhất hiện có, hoặc 0 nếu rỗng. Bộ đếm chỉ tăng, không bao giờ bị hạ.
 
 Chạy lại nhiều lần an toàn, không xóa hay sửa dữ liệu. Nếu gặp `id` hoặc `orderCode` không hợp lệ, script dừng và không ghi bộ đếm nào.
 
@@ -121,8 +125,8 @@ Dùng `mongosh` hoặc MongoDB Compass:
 ```js
 use tuyensinh_education
 db.getCollectionNames().sort()
-// phải có đủ 10: class_enrollments, classes, counters,
-// course_syllabuses, courses, payments, posts, registrations, teachers, users
+// phải có đủ 11: class_enrollments, classes, counters,
+// course_progress, course_syllabuses, courses, payments, posts, registrations, teachers, users
 
 db.users.getIndexes()          // email_1 (unique), googleId_1 (unique, partial), id_1 (unique)
 db.payments.getIndexes()       // id_1, orderCode_1, userId_1_createdAt_-1, activeKey_1 (partial)
@@ -132,7 +136,7 @@ db.posts.getIndexes()          // id_1, slug_1 (unique)
 db.teachers.getIndexes()       // id_1, email_1 (partial), userId_1 (partial)
 ```
 
-Lưu ý: collection chỉ xuất hiện sau khi có dữ liệu hoặc sau khi model được nạp và tạo index. Trên Compass, 10 collection có mặt nghĩa là đủ.
+Lưu ý: collection chỉ xuất hiện sau khi có dữ liệu hoặc sau khi model được nạp và tạo index. Trên Compass, 11 collection có mặt nghĩa là đủ.
 
 ---
 

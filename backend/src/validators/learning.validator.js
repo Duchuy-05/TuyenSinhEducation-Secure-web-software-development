@@ -114,6 +114,13 @@ function validateQuizAnswer(input) {
   return { blockId: input.blockId, answer: input.answer };
 }
 
+function validateLessonProgress(input) {
+  requireObject(input);
+  if (typeof input.lessonId !== 'string' || !input.lessonId || input.lessonId.length > 255) throw new AppError(400, 'Bài học không hợp lệ');
+  if (typeof input.completed !== 'boolean') throw new AppError(400, 'Trạng thái hoàn thành không hợp lệ');
+  return { lessonId: input.lessonId, completed: input.completed };
+}
+
 function validateSyllabusUpdate(input) {
   requireObject(input);
   assertSafeInput(input);
@@ -151,4 +158,4 @@ function validateSyllabusBulk(input) {
   }) };
 }
 
-module.exports = { validateQuizAnswer, validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateCourseUpdate, validateCourseCreate, validateAdminCourseUpdate, validateAdminCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };
+module.exports = { validateQuizAnswer, validateLessonProgress, validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateCourseUpdate, validateCourseCreate, validateAdminCourseUpdate, validateAdminCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };

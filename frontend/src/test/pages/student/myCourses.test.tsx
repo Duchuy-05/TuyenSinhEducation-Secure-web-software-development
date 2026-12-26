@@ -3,15 +3,17 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CourseDetailPage from '../../../pages/CourseDetailPage';
 import MyCoursesPage from '../../../pages/student/MyCoursesPage';
+import StudentDashboard from '../../../pages/student/StudentDashboard';
 import StudentCoursesDetailPage from '../../../pages/student/StudentCoursesDetailPage';
 import { apiClient } from '../../../services/apiClient';
 
-vi.mock('../../../services/apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('../../../services/apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
 vi.mock('../../../components/NavBar', () => ({ default: () => null }));
 
 const owned = { id: 7, title: 'Lập trình C & C++', imageUrl: '', category: 'IT', lessonCount: 2, teacher: { fullName: 'Cô Lan' } };
 const content = {
   ...owned,
+  completedLessonIds: [] as string[],
   units: [{ id: 'u1', title: 'Chương 1', lessons: [
     { id: 'l1', title: 'Bài 1', duration: '', blocks: [
       { id: 't', type: 'text', data: { content: 'Dòng một\n<b>dòng hai</b>' } },
@@ -29,6 +31,7 @@ const fail = (status: number, message: string) => Promise.reject({ response: { s
 const renderAt = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
     <Routes>
+      <Route path="/dashboard" element={<StudentDashboard />} />
       <Route path="/my-courses" element={<MyCoursesPage />} />
       <Route path="/my-courses/:id" element={<StudentCoursesDetailPage />} />
       <Route path="/khoa-hoc/:id" element={<CourseDetailPage />} />
@@ -41,6 +44,7 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());
   vi.mocked(apiClient.get).mockReset();
   vi.mocked(apiClient.post).mockReset();
+  vi.mocked(apiClient.put).mockReset();
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
 
@@ -91,11 +95,44 @@ describe('learning page', () => {
     expect(apiClient.post).toHaveBeenLastCalledWith('/my-courses/7/quiz-answers', { blockId: 'q', answer: 1 });
   });
 
+  it('marks a lesson as completed, unmarks it, and keeps the old state when saving fails', async () => {
+    vi.mocked(apiClient.get).mockImplementation(() => reply(content));
+    vi.mocked(apiClient.put).mockImplementation(() => reply({}));
+    renderAt('/my-courses/7');
+    fireEvent.click(await screen.findByRole('button', { name: 'Đánh dấu hoàn thành' }));
+    expect(await screen.findByText('Đã hoàn thành 1/2 bài')).toBeInTheDocument();
+    expect(apiClient.put).toHaveBeenLastCalledWith('/my-courses/7/progress', { lessonId: 'l1', completed: true });
+    vi.mocked(apiClient.put).mockImplementationOnce(() => fail(500, 'x'));
+    fireEvent.click(screen.getByRole('button', { name: 'Đã hoàn thành bài học' }));
+    expect(await screen.findByText(/Chưa lưu được/)).toBeInTheDocument();
+    expect(screen.getByText('Đã hoàn thành 1/2 bài')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đã hoàn thành bài học' }));
+    expect(await screen.findByText('Đã hoàn thành 0/2 bài')).toBeInTheDocument();
+    expect(apiClient.put).toHaveBeenLastCalledWith('/my-courses/7/progress', { lessonId: 'l1', completed: false });
+  });
+
   it('sends a student who does not own the course to the purchase page', async () => {
     vi.mocked(apiClient.get).mockImplementation(() => fail(403, 'Bạn chưa sở hữu khóa học này'));
     renderAt('/my-courses/7');
     expect(await screen.findByText('Bạn chưa sở hữu khóa học này')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem trang khóa học' })).toHaveAttribute('href', '/khoa-hoc/7');
+  });
+});
+
+describe('student overview', () => {
+  it('shows real numbers from the server', async () => {
+    vi.mocked(apiClient.get).mockImplementation((url: string) => reply(url === '/my-courses/stats' ? { purchasedCourses: 3, totalSpent: 1500000, completedCourses: 0 } : []));
+    renderAt('/dashboard');
+    expect((await screen.findByText('Khóa học đã mua')).previousElementSibling).toHaveTextContent('3');
+    expect(screen.getByText('Tổng tiền đã chi').previousElementSibling).toHaveTextContent('1.500.000');
+    expect(screen.getByText('Khóa học đã hoàn thành').previousElementSibling).toHaveTextContent('0');
+  });
+
+  it('never shows made-up numbers when loading fails', async () => {
+    vi.mocked(apiClient.get).mockImplementation(() => fail(500, 'x'));
+    renderAt('/dashboard');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải số liệu học tập');
+    expect(screen.getAllByText('—')).toHaveLength(3);
   });
 });
 

@@ -11,6 +11,7 @@ function learningBody(method, path) {
   if (method === 'PUT' && path.startsWith('/api/classes/')) return { className: 'Lớp A' };
   if (method === 'POST' && path === '/api/syllabi') return { courseId: 1, title: 'Giáo trình' };
   if (method === 'PUT' && path.startsWith('/api/syllabi/')) return { title: 'Giáo trình' };
+  if (method === 'PUT' && path === '/api/my-courses/1/progress') return { lessonId: 'l1', completed: true };
   if (method === 'POST' && path === '/api/registrations') return { courseId: 1, contactName: 'Nguyen Van A', contactEmail: 'a@example.test', contactPhone: '0900000000' };
   return null;
 }
@@ -386,7 +387,17 @@ test('all registered routes enforce their declared authentication and roles', as
   ],
   [
     "GET",
+    "/api/my-courses/stats",
+    "auth"
+  ],
+  [
+    "GET",
     "/api/my-courses/1",
+    "auth"
+  ],
+  [
+    "PUT",
+    "/api/my-courses/1/progress",
     "auth"
   ],
   [

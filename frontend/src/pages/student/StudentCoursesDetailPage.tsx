@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { myCourseApi } from '../../services/my-course.api';
 import type { MyCourseContent } from '../../services/my-course.api';
 import LessonBlock from './LessonBlock';
@@ -12,6 +12,8 @@ const StudentCoursesDetailPage: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const [course, setCourse] = useState<MyCourseContent | null>(null);
     const [error, setError] = useState<LoadError | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [hasSaveError, setHasSaveError] = useState(false);
     const topRef = useRef<HTMLDivElement>(null);
     const latestId = useRef(id);
 
@@ -62,8 +64,31 @@ const StudentCoursesDetailPage: React.FC = () => {
     const lessons = course.units.flatMap((unit) => unit.lessons);
     const currentIndex = Math.max(0, lessons.findIndex((lesson) => lesson.id === searchParams.get('bai')));
     const lesson = lessons[currentIndex];
+    const isCompleted = (lessonId: string) => course.completedLessonIds.includes(lessonId);
+    const completedCount = lessons.filter((item) => isCompleted(item.id)).length;
+
+    const toggleCompleted = async (lessonId: string) => {
+        const completed = !isCompleted(lessonId);
+        setIsSaving(true);
+        setHasSaveError(false);
+        try {
+            await myCourseApi.setLessonCompleted(id, lessonId, completed);
+            setCourse((current) => current && current.id === course.id ? {
+                ...current,
+                completedLessonIds: completed
+                    ? [...current.completedLessonIds, lessonId]
+                    : current.completedLessonIds.filter((item) => item !== lessonId),
+            } : current);
+        } catch (err) {
+            console.error('Lỗi lưu tiến độ học:', err);
+            setHasSaveError(true);
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
     const openLesson = (lessonId: string) => {
+        setHasSaveError(false);
         setSearchParams({ bai: lessonId }, { replace: true });
         topRef.current?.scrollIntoView?.({ block: 'start' });
     };
@@ -86,7 +111,19 @@ const StudentCoursesDetailPage: React.FC = () => {
                                     ? lesson.blocks.map((block) => <LessonBlock key={`${lesson.id}-${block.id}`} courseId={id} block={block} />)
                                     : <p className="text-gray-500">Bài học này chưa có nội dung.</p>}
                             </div>
-                            <div className="flex justify-between gap-3 mt-10 pt-5 border-t border-gray-100">
+                            <div className="mt-10 text-center">
+                                <button
+                                    type="button"
+                                    aria-pressed={isCompleted(lesson.id)}
+                                    disabled={isSaving}
+                                    onClick={() => toggleCompleted(lesson.id)}
+                                    className={`inline-flex items-center gap-2 font-medium py-2.5 px-6 rounded-lg text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${isCompleted(lesson.id) ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#E5664B] hover:bg-[#d6553a] text-white'}`}
+                                >
+                                    <CheckCircle size={16} /> {isCompleted(lesson.id) ? 'Đã hoàn thành bài học' : 'Đánh dấu hoàn thành'}
+                                </button>
+                                {hasSaveError && <p role="alert" className="mt-2 text-sm text-red-600">Chưa lưu được, vui lòng thử lại.</p>}
+                            </div>
+                            <div className="flex justify-between gap-3 mt-6 pt-5 border-t border-gray-100">
                                 <button
                                     type="button"
                                     disabled={currentIndex === 0}
@@ -111,7 +148,8 @@ const StudentCoursesDetailPage: React.FC = () => {
                 </article>
 
                 <nav aria-label="Nội dung khóa học" className="bg-white rounded-2xl border border-[#E5E7EB] p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-120px)] overflow-y-auto">
-                    <h2 className="font-bold text-[#1F2937] mb-3">Nội dung khóa học</h2>
+                    <h2 className="font-bold text-[#1F2937]">Nội dung khóa học</h2>
+                    <p className="text-xs text-gray-500 mt-1 mb-3">Đã hoàn thành {completedCount}/{lessons.length} bài</p>
                     {course.units.map((unit) => (
                         <div key={unit.id} className="mb-4">
                             <h3 className="text-sm font-semibold text-gray-600 mb-1 break-words">{unit.title}</h3>
@@ -124,6 +162,7 @@ const StudentCoursesDetailPage: React.FC = () => {
                                     onClick={() => openLesson(item.id)}
                                     className={`w-full text-left text-sm px-3 py-2 rounded-lg cursor-pointer break-words ${item.id === lesson?.id ? 'bg-orange-50 text-[#E5664B] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
                                 >
+                                    {isCompleted(item.id) && <CheckCircle size={14} aria-label="Đã hoàn thành" className="inline mr-1.5 text-emerald-600" />}
                                     {item.title}
                                     {item.duration && <span className="ml-2 text-xs text-gray-400">{item.duration}</span>}
                                 </button>
