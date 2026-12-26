@@ -1,4 +1,5 @@
 const path = require('node:path');
+const { Transform, pipeline } = require('node:stream');
 const multer = require('multer');
 const sharp = require('sharp');
 const cloudinary = require('../config/cloudinary.config');
@@ -86,7 +87,87 @@ function createUploader(folder) {
   return multer({ storage: createStorage(folder), limits: { fileSize: MAX_FILE_SIZE, files: 1 } });
 }
 
+const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+const MAX_ACTIVE_VIDEO_UPLOADS = 2;
+let activeVideoUploads = 0;
+const VIDEO_TYPES = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+};
+
+function invalidVideo() {
+  const error = new Error('Chỉ chấp nhận video MP4, WebM hoặc MOV hợp lệ');
+  error.code = 'INVALID_VIDEO';
+  return error;
+}
+
+function isVideoHeader(bytes, type) {
+  if (bytes.length < 12) return false;
+  if (type === 'video/webm') return bytes.readUInt32BE(0) === 0x1a45dfa3;
+  return bytes.toString('ascii', 4, 8) === 'ftyp';
+}
+
+// Giữ lại các byte đầu để kiểm tra định dạng thật, rồi mới cho dữ liệu đi tiếp.
+function videoHeaderCheck(type) {
+  let head = Buffer.alloc(0);
+  let checked = false;
+  return new Transform({
+    transform(chunk, encoding, next) {
+      if (checked) return next(null, chunk);
+      head = Buffer.concat([head, chunk]);
+      if (head.length < 12) return next();
+      if (!isVideoHeader(head, type)) return next(invalidVideo());
+      checked = true;
+      return next(null, head);
+    },
+    flush(next) { next(checked ? null : invalidVideo()); },
+  });
+}
+
+// Video được truyền thẳng (stream) lên Cloudinary, không giữ cả file trong bộ nhớ.
+const videoStorage = {
+  _handleFile(req, file, callback) {
+    const expected = VIDEO_TYPES[path.extname(file.originalname).toLowerCase()];
+    if (!expected || expected !== file.mimetype) return callback(invalidVideo());
+    if (activeVideoUploads >= MAX_ACTIVE_VIDEO_UPLOADS) return callback(new AppError(503, 'Máy chủ đang xử lý video khác, vui lòng thử lại sau'));
+    activeVideoUploads++;
+    let finished = false;
+    const done = (error, info) => {
+      if (finished) return;
+      finished = true;
+      activeVideoUploads--;
+      callback(error, info);
+    };
+    const check = videoHeaderCheck(expected);
+    file.stream.once('limit', () => check.destroy(new multer.MulterError('LIMIT_FILE_SIZE', file.fieldname)));
+    try {
+      const upload = cloudinary.uploader.upload_stream({
+        folder: 'tri-anh-education/course-videos',
+        resource_type: 'video',
+        allowed_formats: ['mp4', 'webm', 'mov'],
+        timeout: 10 * 60 * 1000,
+      }, (error, result) => {
+        if (error) return done(error);
+        if (!result?.secure_url || !result?.public_id) return done(new Error('Cloudinary returned an invalid upload response'));
+        return done(null, { path: result.secure_url, filename: result.public_id, size: result.bytes });
+      });
+      pipeline(file.stream, check, upload, error => { if (error) done(error); });
+    } catch (error) { done(error); }
+  },
+  _removeFile(req, file, callback) {
+    if (!file.filename) return callback(null);
+    cloudinary.uploader.destroy(file.filename, { resource_type: 'video' }, callback);
+  },
+};
+
+function createVideoUploader(maxSize = MAX_VIDEO_SIZE) {
+  return multer({ storage: videoStorage, limits: { fileSize: maxSize, files: 1 } });
+}
+
 module.exports = {
+  createVideoUploader,
+  uploadCourseVideo: createVideoUploader(),
   uploadAvatar: createUploader('avatars'),
   uploadCourseImage: createUploader('courses'),
 };

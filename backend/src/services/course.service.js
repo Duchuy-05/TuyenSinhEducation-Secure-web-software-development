@@ -129,9 +129,14 @@ async function publishDraft(courseGroupId, actor) {
   let published;
   try {
     await session.withTransaction(async () => {
-      const draft = await Course.findOne({ courseGroupId, teacherId, status: 'draft' }).session(session);
+      const draft = await Course.findOne({ courseGroupId, teacherId, status: 'draft' }).sort({ createdAt: -1, id: -1 }).session(session);
       if (!draft) throw new AppError(404, 'Không tìm thấy bản nháp');
-      await Course.updateMany({ courseGroupId, teacherId, status: 'published' }, { $set: { status: 'archived' } }, { session });
+      // Lưu trữ mọi phiên bản khác, kể cả bản nháp cũ còn sót, để bản cũ không bị mở hoặc đăng lại nhầm.
+      await Course.updateMany(
+        { courseGroupId, teacherId, status: { $in: ['draft', 'published'] }, id: { $ne: draft.id } },
+        { $set: { status: 'archived' } },
+        { session },
+      );
       draft.status = 'published';
       published = await draft.save({ session });
       if (Array.isArray(draft.courseData) && draft.courseData.length) {
@@ -154,11 +159,25 @@ async function publishDraft(courseGroupId, actor) {
   return published;
 }
 
+// Gỡ khóa học: chỉ phiên bản mới nhất thành bản nháp, các bản đang hiển thị khác được lưu trữ.
 async function unpublish(courseGroupId, actor) {
   const teacherId = await teacherForDraft(actor);
   const filter = { courseGroupId, teacherId };
-  if (!await Course.exists(filter)) throw new AppError(404, 'Không tìm thấy khóa học hoặc bạn không có quyền');
-  await Course.updateMany(filter, { $set: { status: 'draft' } });
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const latest = await Course.findOne({ ...filter, status: { $in: ['draft', 'published'] } }).sort({ createdAt: -1, id: -1 }).session(session);
+      if (!latest) throw new AppError(404, 'Không tìm thấy khóa học hoặc bạn không có quyền');
+      // Không đổi updatedAt của bản lưu trữ: danh sách của giảng viên hiện bản có updatedAt mới nhất.
+      await Course.updateMany(
+        { ...filter, status: 'published', id: { $ne: latest.id } },
+        { $set: { status: 'archived' } },
+        { session, timestamps: false },
+      );
+      latest.status = 'draft';
+      await latest.save({ session });
+    });
+  } finally { await session.endSession(); }
   return { courseGroupId, status: 'draft' };
 }
 

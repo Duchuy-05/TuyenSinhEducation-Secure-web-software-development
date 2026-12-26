@@ -15,6 +15,7 @@ export default function CourseSettings() {
     const updateCourseDetails = useCourseStore((state) => state.updateCourseDetails);
     const fetchDraftData = useCourseStore((state) => state.fetchDraftData);
     const saveDraft = useCourseStore((state) => state.saveDraft);
+    const hasPendingUploads = useCourseStore((state) => state.pendingUploads > 0);
 
     const { categories } = useCategories();
     const { fileInputRef, isUploading, openFilePicker, handleFileSelect } = useCourseImageUpload({
@@ -37,8 +38,7 @@ export default function CourseSettings() {
             alert('Không tìm thấy ID của khóa học để thực hiện lưu!');
             return;
         }
-        await saveDraft(courseId);
-        navigate('/instructor/courses');
+        if (await saveDraft(courseId)) navigate('/instructor/courses');
     };
 
     return (
@@ -133,7 +133,7 @@ export default function CourseSettings() {
             <div className="p-4 border-t border-gray-200 bg-gray-50">
                 <button
                     onClick={handleSave}
-                    disabled={isUploading}
+                    disabled={isUploading || hasPendingUploads}
                     className="w-full bg-[#E5664B] hover:bg-[#d4553b] text-white font-bold py-3 px-4 rounded-xl transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                     Lưu thông tin

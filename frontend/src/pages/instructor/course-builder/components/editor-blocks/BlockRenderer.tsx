@@ -1,10 +1,47 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import Swal from 'sweetalert2';
+import { uploadApi } from '../../../../../services/upload.api';
+import { useCourseStore } from '../../store/useCourseStore';
 
 interface BlockComponentProps {
   id: string;
   data?: any;
   onChange: (data: any) => void;
 }
+
+const MB = 1024 * 1024;
+
+// Tải file lên server rồi mới ghi URL vào khối nội dung. Khi lỗi thì giữ nguyên nội dung cũ.
+const useFileUpload = (
+  upload: (file: File) => Promise<string>,
+  maxSizeMB: number,
+  onChange: (data: any) => void
+) => {
+  const trackUpload = useCourseStore((state) => state.trackUpload);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > maxSizeMB * MB) {
+      input.value = '';
+      Swal.fire('Lỗi', `File vượt quá ${maxSizeMB}MB, vui lòng chọn file khác.`, 'error');
+      return;
+    }
+    setIsUploading(true);
+    try {
+      onChange({ url: await trackUpload(upload(file)) });
+    } catch (error: any) {
+      Swal.fire('Lỗi', error?.response?.data?.message || 'Tải file lên thất bại, vui lòng thử lại.', 'error');
+    } finally {
+      setIsUploading(false);
+      input.value = '';
+    }
+  };
+
+  return { isUploading, handleFileUpload };
+};
 
 /* ==========================================================================
    1. TEXT BLOCK
@@ -33,14 +70,7 @@ const VideoBlock = ({ data, onChange }: BlockComponentProps) => {
 
   const embedUrl = getYouTubeEmbedUrl(data?.url || '');
 
-  // Xử lý upload video file nội bộ/local
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const localUrl = URL.createObjectURL(file);
-      onChange({ ...data, url: localUrl, file });
-    }
-  };
+  const { isUploading, handleFileUpload } = useFileUpload(uploadApi.uploadCourseVideo, 100, onChange);
 
   return (
     <div className="space-y-3">
@@ -55,16 +85,17 @@ const VideoBlock = ({ data, onChange }: BlockComponentProps) => {
         <input
           type="file"
           ref={fileInputRef}
-          accept="video/*"
+          accept="video/mp4,video/webm,video/quicktime"
           className="hidden"
           onChange={handleFileUpload}
         />
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          disabled={isUploading}
+          className="disabled:opacity-60 disabled:cursor-not-allowed px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
         >
-          📁 Tải file
+          {isUploading ? 'Đang tải lên...' : '📁 Tải file'}
         </button>
       </div>
 
@@ -93,13 +124,7 @@ const VideoBlock = ({ data, onChange }: BlockComponentProps) => {
 const ImageBlock = ({ data, onChange }: BlockComponentProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const localUrl = URL.createObjectURL(file);
-      onChange({ ...data, url: localUrl, file });
-    }
-  };
+  const { isUploading, handleFileUpload } = useFileUpload(uploadApi.uploadCourseImage, 2, onChange);
 
   return (
     <div className="space-y-3">
@@ -114,16 +139,17 @@ const ImageBlock = ({ data, onChange }: BlockComponentProps) => {
         <input
           type="file"
           ref={fileInputRef}
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           className="hidden"
           onChange={handleFileUpload}
         />
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          disabled={isUploading}
+          className="disabled:opacity-60 disabled:cursor-not-allowed px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
         >
-          📁 Tải ảnh
+          {isUploading ? 'Đang tải lên...' : '📁 Tải ảnh'}
         </button>
       </div>
 

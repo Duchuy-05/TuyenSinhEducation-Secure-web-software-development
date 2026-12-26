@@ -89,7 +89,7 @@ test('course video upload checks type and size and returns the stored URL', asyn
     assert.equal(stored.length, 0);
     const huge = await send(Buffer.concat([mp4, Buffer.alloc(200 * 1024)]), 'video/mp4', 'huge.mp4');
     assert.equal(huge.status, 400);
-    assert.match(huge.body.message, /dung lượng/);
+    assert.match(huge.body.message, /100MB/);
     assert.equal(stored.length, 0);
     const ok = await send(mp4, 'video/mp4', 'ok.mp4');
     assert.deepEqual([ok.status, ok.body], [200, { url: 'https://res.cloudinary.com/x/video.mp4' }]);

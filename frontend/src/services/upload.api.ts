@@ -21,4 +21,14 @@ export const uploadApi = {
         });
         return response.data.data.url;
     },
+
+    uploadCourseVideo: async (file: File): Promise<string> => {
+        const formData = new FormData();
+        formData.append('video', file);
+
+        const response = await apiClient.post('/upload/course-video', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data.data.url;
+    },
 };

@@ -10,6 +10,7 @@ const { sendError } = require("./middlewares/error.middleware");
 const { errorHandler } = require("./utils/response-handler");
 const { requireCookieOrigin } = require('./middlewares/checkOrigin.middleware');
 const { inputGuard } = require("./middlewares/inputGuard.middleware");
+const { verifyToken } = require("./middlewares/auth.middleware");
 
 // Routers (mỗi file router cần: module.exports = router)
 const authRouter = require("./routers/auth.router");
@@ -77,6 +78,8 @@ app.use(
 // Log request: "combined" chi tiết hơn "dev", dùng cho production
 app.use(morgan(isProduction ? "combined" : "dev"));
 
+// Bản nháp khóa học chứa toàn bộ nội dung bài học nên được phép lớn hơn, nhưng chỉ với người đã đăng nhập.
+app.use("/api/courses/draft", verifyToken, express.json({ limit: "1mb", strict: true }));
 app.use(express.json({ limit: "100kb", strict: true }));
 app.use(express.urlencoded({ extended: false, limit: "100kb", parameterLimit: 100 }));
 app.use(inputGuard);

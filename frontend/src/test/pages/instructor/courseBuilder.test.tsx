@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Swal from 'sweetalert2';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CourseEditorPage from '../../../pages/instructor/course-builder/CourseEditorPage';
 import { useCourseStore } from '../../../pages/instructor/course-builder/store/useCourseStore';
+import { useInstructorCourses } from '../../../pages/instructor/hooks/useInstructorCourses';
 import { apiClient } from '../../../services/apiClient';
 
 vi.mock('../../../services/apiClient', () => ({ apiClient: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }));
@@ -136,5 +137,108 @@ describe('course builder keeps the teacher\'s work', () => {
     slow.resolve(course('Khóa A'));
     await first;
     expect(useCourseStore.getState().courseDetails.title).toBe('Khóa B');
+  });
+});
+
+describe('course builder autosave', () => {
+  const store = () => useCourseStore.getState();
+  const savedBody = (index = 0) => vi.mocked(apiClient.put).mock.calls[index][1] as any;
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const leavePage = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    drafts.A = async () => course('Khóa A', { l1: [] });
+    drafts.B = async () => course('Khóa B');
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('saves new content by itself, once, after the teacher stops typing', async () => {
+    renderEditor();
+    await wait(5000);
+    expect(apiClient.put).not.toHaveBeenCalled();
+    act(() => store().addUnit('Chương mới'));
+    await wait(500);
+    act(() => store().addBlock('l1', 'text'));
+    await wait(500);
+    expect(apiClient.put).not.toHaveBeenCalled();
+    expect(screen.getByText('Chưa lưu')).toBeInTheDocument();
+    await wait(2000);
+    expect(apiClient.put).toHaveBeenCalledTimes(1);
+    expect(savedBody().courseData[1].title).toBe('Chương mới');
+    expect(savedBody().blocks.l1).toHaveLength(1);
+    expect(screen.getByText('Đã lưu')).toBeInTheDocument();
+    expect(Swal.fire).not.toHaveBeenCalled();
+  });
+
+  it('warns before leaving only while something is unsaved, and saves right away', async () => {
+    renderEditor();
+    await wait(0);
+    expect(leavePage()).toBe(false);
+    act(() => store().addUnit('Chương mới'));
+    await act(async () => { expect(leavePage()).toBe(true); });
+    await wait(0);
+    expect(apiClient.put).toHaveBeenCalledTimes(1);
+    expect(leavePage()).toBe(false);
+  });
+
+  it('keeps changes made while a save is running and saves them afterwards', async () => {
+    renderEditor();
+    await wait(0);
+    const slow = deferred<unknown>();
+    vi.mocked(apiClient.put).mockReturnValueOnce(slow.promise as never);
+    act(() => store().addUnit('Một'));
+    await wait(2000);
+    act(() => store().addUnit('Hai'));
+    await wait(2000);
+    expect(apiClient.put).toHaveBeenCalledTimes(1);
+    await act(async () => slow.resolve({ data: { data: {} } }));
+    await wait(2000);
+    expect(apiClient.put).toHaveBeenCalledTimes(2);
+    expect(savedBody(1).courseData.map((unit: any) => unit.title)).toEqual(['Chương 1', 'Một', 'Hai']);
+  });
+
+  it('shows a failed autosave and keeps the content', async () => {
+    renderEditor();
+    await wait(0);
+    vi.mocked(apiClient.put).mockRejectedValueOnce(new Error('network'));
+    act(() => store().addUnit('Một'));
+    await wait(2000);
+    expect(screen.getByText('Chưa lưu được')).toBeInTheDocument();
+    expect(leavePage()).toBe(true);
+    expect(store().courseData).toHaveLength(2);
+  });
+
+  it('saves pending changes to their own course before another course opens', async () => {
+    renderEditor();
+    await wait(0);
+    act(() => store().addUnit('Của A'));
+    await act(async () => { await store().fetchDraftData('B'); });
+    expect(vi.mocked(apiClient.put).mock.calls.map((call) => call[0])).toEqual(['/courses/draft/A']);
+    expect(savedBody().courseData[1].title).toBe('Của A');
+    await wait(5000);
+    expect(apiClient.put).toHaveBeenCalledTimes(1);
+    expect(store().courseDetails.title).toBe('Khóa B');
+  });
+
+  it('keeps unsaved content when the same course is reopened and still cannot be saved', async () => {
+    renderEditor();
+    await wait(0);
+    vi.mocked(apiClient.put).mockRejectedValue(new Error('network'));
+    act(() => store().addUnit('Chưa lưu được'));
+    await act(async () => { await store().fetchDraftData('A'); });
+    expect(store().courseData).toHaveLength(2);
+    expect(store().loadedCourseId).toBe('A');
+  });
+
+  it('opening a course from the list never writes it into the previous course', async () => {
+    await store().fetchDraftData('A');
+    const { result } = renderHook(() => useInstructorCourses(), { wrapper: MemoryRouter });
+    await act(async () => { await result.current.handleEditCourse('B'); });
+    await wait(5000);
+    expect(apiClient.put).not.toHaveBeenCalled();
   });
 });

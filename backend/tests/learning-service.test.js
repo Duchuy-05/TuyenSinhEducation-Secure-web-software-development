@@ -202,15 +202,20 @@ test('unpublish limits updates to the authenticated teacher course group', async
   const Course = require('../src/models/course.model');
   const Teacher = require('../src/models/teacher.model');
   const service = require('../src/services/course.service');
-  const originals = [Course.exists, Course.updateMany, Teacher.findOne];
-  let updated;
+  const mongoose = require('mongoose');
+  const originals = [Course.findOne, Course.updateMany, Teacher.findOne, mongoose.startSession];
+  let updated, found;
+  const latest = { id: 3, status: 'published', save: async function () { return this; } };
   Teacher.findOne = async () => ({ id: 2 });
-  Course.exists = async () => ({ _id: 'match' });
+  Course.findOne = filter => { found = filter; return { sort: () => ({ session: async () => latest }) }; };
+  mongoose.startSession = async () => ({ withTransaction: async fn => fn(), endSession: async () => {} });
   Course.updateMany = async (...args) => { updated = args; };
   try {
     assert.deepEqual(await service.unpublish('group-a', { id: 7, role: 'teacher' }), { courseGroupId: 'group-a', status: 'draft' });
-    assert.deepEqual(updated[0], { courseGroupId: 'group-a', teacherId: 2 });
-  } finally { [Course.exists, Course.updateMany, Teacher.findOne] = originals; }
+    assert.deepEqual([found.courseGroupId, found.teacherId], ['group-a', 2]);
+    assert.deepEqual(updated[0], { courseGroupId: 'group-a', teacherId: 2, status: 'published', id: { $ne: 3 } });
+    assert.equal(latest.status, 'draft');
+  } finally { [Course.findOne, Course.updateMany, Teacher.findOne, mongoose.startSession] = originals; }
 });
 
 test('lecturer list requires a teacher profile and restricts the query to it', async () => {

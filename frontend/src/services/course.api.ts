@@ -222,13 +222,12 @@ export const instructorCourseApi = {
 
   // 3. Cập nhật bản nháp
   updateDraft: async (courseGroupId: string, data: UpdateDraftCourseDto): Promise<Course> => {
+    // Backend chỉ lưu courseData và blocks: không gửi thêm bản sao để request không vượt giới hạn dung lượng.
+    const { syllabus, chapters, blocksByLesson, ...rest } = data;
     const normalizedData = {
-      ...data,
-      courseData: data.courseData || data.syllabus || data.chapters,
-      syllabus: data.syllabus || data.courseData || data.chapters,
-      chapters: data.chapters || data.courseData || data.syllabus,
-      blocks: data.blocks || data.blocksByLesson,
-      blocksByLesson: data.blocksByLesson || data.blocks,
+      ...rest,
+      courseData: data.courseData || syllabus || chapters,
+      blocks: data.blocks || blocksByLesson,
     };
 
     const res = await apiClient.put(`/courses/draft/${courseGroupId}`, normalizedData);
