@@ -12,6 +12,10 @@ vi.mock('../../services/teacher.api', () => ({
   teacherApi: { getAllTeachers: vi.fn().mockResolvedValue([]) },
 }));
 
+vi.mock('../../services/post.api', () => ({
+  postApi: { getAllPublishedPosts: vi.fn().mockResolvedValue([]) },
+}));
+
 const scrollIntoView = vi.fn();
 
 Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -50,6 +54,7 @@ describe('LandingPage shell', () => {
     expect(document.querySelector('#courses')).toBeInTheDocument();
     expect(document.querySelector('#learning-paths')).toBeInTheDocument();
     expect(document.querySelector('#teachers')).toBeInTheDocument();
+    expect(document.querySelector('#teachers')?.nextElementSibling).toBe(document.querySelector('#posts'));
     expect(document.querySelector('#faq')).not.toBeInTheDocument();
   });
 
