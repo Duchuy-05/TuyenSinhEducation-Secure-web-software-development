@@ -57,44 +57,6 @@ function validateClassCreate(input) {
   return result;
 }
 
-function validateScheduleUpdate(input) {
-  requireObject(input);
-  const result = {};
-  if (input.sessionTitle !== undefined) {
-    if (typeof input.sessionTitle !== 'string' || !input.sessionTitle.trim() || input.sessionTitle.length > 255) throw new AppError(400, 'Tên buổi học không hợp lệ');
-    result.sessionTitle = input.sessionTitle.trim();
-  }
-  if (input.sessionNumber !== undefined) result.sessionNumber = parseNumericId(input.sessionNumber);
-  for (const field of ['startTime', 'endTime']) {
-    if (input[field] === undefined) continue;
-    if (typeof input[field] !== 'string' || !input[field].trim()) throw new AppError(400, 'Thời gian không hợp lệ');
-    const date = new Date(input[field]);
-    if (Number.isNaN(date.getTime())) throw new AppError(400, 'Thời gian không hợp lệ');
-    result[field] = date;
-  }
-  if (result.startTime && result.endTime && result.endTime < result.startTime) throw new AppError(400, 'Thời gian kết thúc không hợp lệ');
-  if (input.location !== undefined) {
-    if (input.location !== null && (typeof input.location !== 'string' || input.location.length > 255)) throw new AppError(400, 'Địa điểm không hợp lệ');
-    result.location = input.location === null ? null : input.location.trim();
-  }
-  return result;
-}
-
-function validateScheduleCreate(input) {
-  const result = validateScheduleUpdate(input);
-  result.classId = parseNumericId(input.classId);
-  if (!result.sessionTitle || !result.sessionNumber || !result.startTime || !result.endTime) throw new AppError(400, 'Thiếu thông tin buổi học');
-  return result;
-}
-
-function validateScheduleBulk(input) {
-  requireObject(input);
-  if (!Array.isArray(input.sessions) || !input.sessions.length || input.sessions.length > 100) throw new AppError(400, 'Danh sách buổi học không hợp lệ');
-  const classId = parseNumericId(input.classId);
-  const sessions = input.sessions.map((item, index) => validateScheduleCreate({ ...item, classId, sessionNumber: index + 1 }));
-  return { classId, sessions };
-}
-
 function validateCourseUpdate(input) {
   requireObject(input);
   assertSafeInput(input);
@@ -145,6 +107,20 @@ function withAdminStatus(validate) {
 const validateAdminCourseUpdate = withAdminStatus(validateCourseUpdate);
 const validateAdminCourseCreate = withAdminStatus(validateCourseCreate);
 
+function validateQuizAnswer(input) {
+  requireObject(input);
+  if (typeof input.blockId !== 'string' || !input.blockId || input.blockId.length > 255) throw new AppError(400, 'Câu hỏi không hợp lệ');
+  if (!Number.isSafeInteger(input.answer) || input.answer < 0) throw new AppError(400, 'Câu trả lời không hợp lệ');
+  return { blockId: input.blockId, answer: input.answer };
+}
+
+function validateLessonProgress(input) {
+  requireObject(input);
+  if (typeof input.lessonId !== 'string' || !input.lessonId || input.lessonId.length > 255) throw new AppError(400, 'Bài học không hợp lệ');
+  if (typeof input.completed !== 'boolean') throw new AppError(400, 'Trạng thái hoàn thành không hợp lệ');
+  return { lessonId: input.lessonId, completed: input.completed };
+}
+
 function validateSyllabusUpdate(input) {
   requireObject(input);
   assertSafeInput(input);
@@ -182,4 +158,4 @@ function validateSyllabusBulk(input) {
   }) };
 }
 
-module.exports = { validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateScheduleUpdate, validateScheduleCreate, validateScheduleBulk, validateCourseUpdate, validateCourseCreate, validateAdminCourseUpdate, validateAdminCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };
+module.exports = { validateQuizAnswer, validateLessonProgress, validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateCourseUpdate, validateCourseCreate, validateAdminCourseUpdate, validateAdminCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };

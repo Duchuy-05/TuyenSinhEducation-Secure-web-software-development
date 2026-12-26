@@ -6,13 +6,11 @@ test('learning models retain numeric identifiers, collections, and original defa
   const Class = require('../src/models/class.model');
   const Enrollment = require('../src/models/class-enrollment.model');
   const Syllabus = require('../src/models/course-syllabus.model');
-  const Schedule = require('../src/models/schedule.model');
   const cases = [
     [Course, 'courses', { id: 1, title: 'Course', teacherId: 2 }, { format: 'online', status: 'draft', price: 0 }],
     [Class, 'classes', { id: 1, courseId: 1, teacherId: 2, className: 'Class', startDate: new Date() }, { maxStudents: 30, status: 'upcoming' }],
     [Enrollment, 'class_enrollments', { id: 1, classId: 1, userId: 2, enrolledAt: new Date() }, { status: 'active' }],
     [Syllabus, 'course_syllabuses', { id: 1, courseId: 1, title: 'Lesson' }, { orderIndex: 0 }],
-    [Schedule, 'schedules', { id: 1, classId: 1, sessionTitle: 'Session', sessionNumber: 1, startTime: new Date(), endTime: new Date() }, { status: 'upcoming' }],
   ];
   for (const [Model, collection, input, defaults] of cases) {
     const document = new Model(input);

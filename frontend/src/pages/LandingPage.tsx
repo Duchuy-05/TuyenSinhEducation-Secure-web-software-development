@@ -4,6 +4,7 @@ import Navbar from '../components/NavBar';
 import Hero from '../components/Hero';
 import FeaturedCourses from '../components/landing/FeaturedCourses';
 import TeacherShowcase from '../components/landing/TeacherShowcase';
+import PostShowcase from '../components/landing/PostShowcase';
 import Footer from '../components/Footer';
 
 export default function LandingPage() {
@@ -36,6 +37,7 @@ export default function LandingPage() {
         <Hero />
         <FeaturedCourses onSettled={handleFeaturedCoursesSettled} />
         <TeacherShowcase />
+        <PostShowcase />
       </main>
       <Footer />
     </div>

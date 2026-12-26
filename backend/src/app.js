@@ -10,6 +10,7 @@ const { sendError } = require("./middlewares/error.middleware");
 const { errorHandler } = require("./utils/response-handler");
 const { requireCookieOrigin } = require('./middlewares/checkOrigin.middleware');
 const { inputGuard } = require("./middlewares/inputGuard.middleware");
+const { verifyToken } = require("./middlewares/auth.middleware");
 
 // Routers (mỗi file router cần: module.exports = router)
 const authRouter = require("./routers/auth.router");
@@ -18,9 +19,9 @@ const teacherRouter = require("./routers/teacher.router");
 const learningRouter = require("./routers/learning.router");
 const registrationRouter = require("./routers/registration.router");
 const postRouter = require("./routers/post.router");
-const announcementRouter = require("./routers/announcement.router");
 const uploadRouter = require("./routers/upload.router");
 const paymentRouter = require("./routers/payment.router");
+const dashboardRouter = require("./routers/dashboard.router");
 
 // ===== 2. Khởi tạo =====
 
@@ -76,6 +77,8 @@ app.use(
 // Log request: "combined" chi tiết hơn "dev", dùng cho production
 app.use(morgan(isProduction ? "combined" : "dev"));
 
+// Bản nháp khóa học chứa toàn bộ nội dung bài học nên được phép lớn hơn, nhưng chỉ với người đã đăng nhập.
+app.use("/api/courses/draft", verifyToken, express.json({ limit: "1mb", strict: true }));
 app.use(express.json({ limit: "100kb", strict: true }));
 app.use(express.urlencoded({ extended: false, limit: "100kb", parameterLimit: 100 }));
 app.use(inputGuard);
@@ -86,12 +89,12 @@ app.set("view engine", "ejs");
 // ===== 4. Routes =====
 app.use("/api/auth", authRouter);
 app.use("/api", learningRouter);
-app.use("/api", announcementRouter);
 app.use("/api", postRouter);
 app.use("/api", userRouter);
 app.use("/api", teacherRouter);
 app.use("/api", registrationRouter);
 app.use("/api", paymentRouter);
+app.use("/api", dashboardRouter);
 app.use("/api", uploadRouter);
 
 // ===== 5. Xử lý lỗi (luôn đặt sau cùng) =====

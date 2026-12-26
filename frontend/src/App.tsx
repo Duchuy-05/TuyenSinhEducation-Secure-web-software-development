@@ -11,7 +11,6 @@ import AdminTeachers from './pages/admin/AdminTeachers';
 import AdminCourses from './pages/admin/AdminCourses';
 import AdminRegistrations from './pages/admin/AdminRegistrations';
 import AdminPost from './pages/admin/AdminPost';
-import AdminClassStudents from './pages/admin/AdminClassStudents';
 import VerifyEmail from './pages/VerifyEmail';
 import CourseEditorPage from './pages/instructor/course-builder/CourseEditorPage';
 import PostList from './pages/Post/PostList';
@@ -19,6 +18,7 @@ import CreatePost from './pages/admin/CreatePost';
 import PostDetail from './pages/Post/PostDetail';
 import StudentLayout from './layouts/StudentLayout';
 import MyCoursesPage from './pages/student/MyCoursesPage';
+import StudentCoursesDetailPage from './pages/student/StudentCoursesDetailPage';
 import InstructorLayout from './layouts/InstructorLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import ThemeScope from './components/ThemeScope';
@@ -31,10 +31,7 @@ import InstructorStudentsPage from './pages/instructor/InstructorStudentsPage';
 import StudentDashboard from './pages/student/StudentDashboard';
 import StudentOrdersCourses from './pages/student/StudentOrdersCourses';
 import StudentSetting from './pages/student/StudentSetting';
-import StudentClasses from './pages/student/StudentClasses';
 import StudentContactInstructor from './pages/student/StudentContactInstructor';
-import StudentSchedulePage from './pages/student/StudentSchedulePage';
-import StudentAnnouncementsPage from './pages/student/StudentAnnouncementsPage';
 import './styles/LandingPage.css';
 import CourseCatalogPage from './pages/courseCatalog/CourseCatalogPage';
 import EditPost from './pages/admin/EditPost';
@@ -89,8 +86,6 @@ function App() {
 
           <Route path="posts/edit/:id" element={<EditPost />} />
 
-          <Route path="class-students" element={<AdminClassStudents />} />
-
         </Route>
         {/* Trang xác thực email */}
         <Route path="/verify-email" element={<VerifyEmail />} />
@@ -105,13 +100,10 @@ function App() {
         }>
           {/* Dashboard học viên / My Courses */}
           <Route path="/my-courses" element={<MyCoursesPage />} />
-          {/* <Route path="/my-courses/:id" element={<StudentCoursesDetailPage />} /> */}
+          <Route path="/my-courses/:id" element={<StudentCoursesDetailPage />} />
           <Route path="/dashboard" element={<StudentDashboard />} />
           <Route path="/orders" element={<StudentOrdersCourses />} />
           <Route path="/settings" element={<StudentSetting />} />
-          <Route path="/classes" element={<StudentClasses />} />
-          <Route path="/schedule" element={<StudentSchedulePage />} />
-          <Route path="/announcements" element={<StudentAnnouncementsPage />} />
           <Route path="/ask-teacher" element={<StudentContactInstructor />} />
         </Route>
         {/* Các trang sau sẽ được phát triển sau */}

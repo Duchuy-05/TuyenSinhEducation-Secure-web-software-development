@@ -132,6 +132,14 @@ export const courseApi = {
     return unwrapData<{ data: Course[]; total: number; page: number; limit: number; totalPages: number }>(response);
   },
 
+  // Danh sách cho Admin: gồm cả bản nháp do giảng viên tạo.
+  getAdminCourses: async (page = 1, limit = 10) => {
+    const response = await apiClient.get('/admin/courses', {
+      params: { page, limit }
+    });
+    return unwrapData<{ data: Course[]; total: number; publishedTotal: number; draftTotal: number; page: number; limit: number; totalPages: number }>(response);
+  },
+
   getCourseById: async (id: string | number): Promise<Course> => {
     const response = await apiClient.get(`/courses/${id}`);
     const course = unwrapData<Course>(response);
@@ -214,13 +222,12 @@ export const instructorCourseApi = {
 
   // 3. Cập nhật bản nháp
   updateDraft: async (courseGroupId: string, data: UpdateDraftCourseDto): Promise<Course> => {
+    // Backend chỉ lưu courseData và blocks: không gửi thêm bản sao để request không vượt giới hạn dung lượng.
+    const { syllabus, chapters, blocksByLesson, ...rest } = data;
     const normalizedData = {
-      ...data,
-      courseData: data.courseData || data.syllabus || data.chapters,
-      syllabus: data.syllabus || data.courseData || data.chapters,
-      chapters: data.chapters || data.courseData || data.syllabus,
-      blocks: data.blocks || data.blocksByLesson,
-      blocksByLesson: data.blocksByLesson || data.blocks,
+      ...rest,
+      courseData: data.courseData || syllabus || chapters,
+      blocks: data.blocks || blocksByLesson,
     };
 
     const res = await apiClient.put(`/courses/draft/${courseGroupId}`, normalizedData);
@@ -237,6 +244,11 @@ export const instructorCourseApi = {
   unpublishCourse: async (courseGroupId: string): Promise<Course> => {
     const response = await apiClient.patch(`/courses/draft/${courseGroupId}/unpublish`);
     return unwrapData<Course>(response);
+  },
+
+  // Xóa khóa học của giảng viên (mọi phiên bản): DELETE /courses/draft/:courseGroupId
+  deleteCourse: async (courseGroupId: string): Promise<void> => {
+    await apiClient.delete(`/courses/draft/${courseGroupId}`);
   },
 
   createChapter: async (courseGroupId: string, chapterTitle: string): Promise<Chapter> => {

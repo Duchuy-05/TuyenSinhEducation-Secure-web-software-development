@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCourseStore, Unit, Lesson } from '../store/useCourseStore';
-import { FolderPlus, Plus, ChevronDown, ChevronRight, BookOpen, ArrowLeft } from 'lucide-react';
+import { FolderPlus, Plus, ChevronDown, ChevronRight, BookOpen, ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 
 export default function CourseSidebar() {
   const navigate = useNavigate();
   
-  const { courseData, activeLesson, setActiveLesson } = useCourseStore();
+  const { courseData, activeLesson, setActiveLesson, updateUnitTitle, deleteUnit, updateLesson, deleteLesson } = useCourseStore();
   const updateStoreState = useCourseStore.setState; // Hàm cập nhật nhanh state trong store
 
   // Quản lý đóng/mở các Unit cục bộ trên UI
@@ -78,6 +78,59 @@ export default function CourseSidebar() {
     }
   };
 
+  // --- ĐỔI TÊN / XÓA CHƯƠNG VÀ BÀI HỌC ---
+  const askNewTitle = async (title: string, currentTitle: string): Promise<string> => {
+    const { value } = await Swal.fire({
+      title,
+      input: 'text',
+      inputValue: currentTitle,
+      showCancelButton: true,
+      confirmButtonText: 'Đổi tên',
+      cancelButtonText: 'Hủy',
+      confirmButtonColor: '#3b82f6',
+      cancelButtonColor: '#94a3b8',
+      inputValidator: (text) => (text.trim() ? null : 'Tên không được để trống!'),
+    });
+    return typeof value === 'string' ? value.trim() : '';
+  };
+
+  const confirmDelete = async (title: string, text: string): Promise<boolean> => {
+    const { isConfirmed } = await Swal.fire({
+      title,
+      text,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Xóa',
+      cancelButtonText: 'Hủy',
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#94a3b8',
+    });
+    return isConfirmed;
+  };
+
+  const handleRenameUnit = async (e: React.MouseEvent, unit: Unit) => {
+    e.stopPropagation();
+    const title = await askNewTitle('Đổi tên chương', unit.title);
+    if (title) updateUnitTitle(unit.id, title);
+  };
+
+  const handleDeleteUnit = async (e: React.MouseEvent, unit: Unit) => {
+    e.stopPropagation();
+    const lessonCount = unit.items?.length || 0;
+    if (await confirmDelete('Xóa chương?', `"${unit.title}" và ${lessonCount} bài học bên trong sẽ bị xóa.`)) deleteUnit(unit.id);
+  };
+
+  const handleRenameLesson = async (e: React.MouseEvent, unitId: string, lesson: Lesson) => {
+    e.stopPropagation();
+    const title = await askNewTitle('Đổi tên bài học', lesson.title);
+    if (title) updateLesson(unitId, lesson.id, { title });
+  };
+
+  const handleDeleteLesson = async (e: React.MouseEvent, unitId: string, lesson: Lesson) => {
+    e.stopPropagation();
+    if (await confirmDelete('Xóa bài học?', `"${lesson.title}" và toàn bộ nội dung của bài sẽ bị xóa.`)) deleteLesson(unitId, lesson.id);
+  };
+
   return (
     <div className="flex flex-col w-72 h-full bg-white border-r border-blue-100 shadow-sm shrink-0">
       
@@ -114,13 +167,32 @@ export default function CourseSidebar() {
                   onClick={() => toggleUnit(unit.id)}
                   className="flex items-center justify-between p-3 bg-slate-50 hover:bg-blue-50/40 transition-colors cursor-pointer group"
                 >
-                  <div className="flex items-center gap-2 max-w-[70%]">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className="text-slate-400">
                       {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </span>
                     <span className="text-xs font-bold text-blue-950 truncate">{unit.title}</span>
                   </div>
                   
+                  <div className="flex items-center shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Đổi tên chương ${unit.title}`}
+                      title="Đổi tên chương"
+                      onClick={(e) => handleRenameUnit(e, unit)}
+                      className="p-1 text-slate-400 hover:text-blue-600 hover:bg-white rounded-md transition-colors cursor-pointer"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Xóa chương ${unit.title}`}
+                      title="Xóa chương"
+                      onClick={(e) => handleDeleteUnit(e, unit)}
+                      className="p-1 text-slate-400 hover:text-red-600 hover:bg-white rounded-md transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   {/* Nút thêm nhanh bài học lồng bên trong */}
                   <button 
                     onClick={(e) => handleAddLesson(e, unit.id)}
@@ -128,6 +200,7 @@ export default function CourseSidebar() {
                   >
                     <Plus size={14} />
                   </button>
+                  </div>
                 </div>
 
                 {/* Danh sách thêm các bài học thuộc chương */}
@@ -145,7 +218,7 @@ export default function CourseSidebar() {
                               : 'text-slate-600 hover:bg-orange-50/30 hover:text-orange-600'
                           }`}
                         >
-                          <div className="flex items-center gap-2 truncate">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
                             <BookOpen size={13} className={isActive ? 'text-blue-500' : 'text-slate-400'} />
                             <span className="truncate">{lesson.title}</span>
                           </div>
@@ -154,6 +227,26 @@ export default function CourseSidebar() {
                               FREE
                             </span>
                           )}
+                          <div className="flex items-center shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Đổi tên bài học ${lesson.title}`}
+                      title="Đổi tên bài học"
+                      onClick={(e) => handleRenameLesson(e, unit.id, lesson)}
+                      className="p-1 text-slate-400 hover:text-blue-600 hover:bg-white rounded-md transition-colors cursor-pointer"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Xóa bài học ${lesson.title}`}
+                      title="Xóa bài học"
+                      onClick={(e) => handleDeleteLesson(e, unit.id, lesson)}
+                      className="p-1 text-slate-400 hover:text-red-600 hover:bg-white rounded-md transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                          </div>
                         </div>
                       );
                     })}

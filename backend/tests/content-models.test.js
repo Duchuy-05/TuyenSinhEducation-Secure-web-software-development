@@ -15,15 +15,3 @@ test('post content is sanitized and serializer exposes only public fields', asyn
   assert.equal(json._id, undefined);
   assert.equal(Post.collection.name, 'posts');
 });
-
-test('announcement numeric references and input fields are validated', async () => {
-  const Announcement = require('../src/models/announcement.model');
-  const { validateAnnouncement } = require('../src/validators/content.validator');
-  const input = validateAnnouncement({ classId: 4, title: ' Notice ', content: 'Text', teacherId: 999, isPinned: true }, { creating: true });
-  assert.equal(input.teacherId, undefined);
-  assert.equal(input.title, 'Notice');
-  const announcement = new Announcement({ ...input, id: 1, teacherId: 2 });
-  await announcement.validate();
-  assert.equal(Announcement.collection.name, 'announcements');
-  assert.throws(() => validateAnnouncement({ classId: 'bad', title: 'T', content: 'X' }, { creating: true }));
-});

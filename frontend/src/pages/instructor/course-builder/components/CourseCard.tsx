@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, CheckCircle, Edit3, Globe, Lock, Loader2 } from 'lucide-react';
+import { BookOpen, CheckCircle, Edit3, Globe, Lock, Loader2, Trash2 } from 'lucide-react';
 import { CourseListItem } from '../../hooks/useInstructorCourses';
 
 export interface CourseCardProps {
@@ -7,6 +7,7 @@ export interface CourseCardProps {
   onEdit: (courseGroupId: string) => void;
   onPublish: (courseGroupId: string) => void;
   onUnpublish?: (courseGroupId: string) => void;
+  onDelete: (course: CourseListItem) => void;
   isLoading?: boolean;
 }
 
@@ -19,6 +20,7 @@ const CourseCard = React.memo(({
   onEdit,
   onPublish,
   onUnpublish,
+  onDelete,
   isLoading = false
 }: CourseCardProps) => {
   const [imageError, setImageError] = useState(false);
@@ -26,33 +28,19 @@ const CourseCard = React.memo(({
   // 1. Lấy ID an toàn
   const targetGroupId = String(course.courseGroupId || course.id || '');
 
-  // 2. Chuẩn hóa status chính xác
-  const rawStatus = String(course.status || '').toLowerCase().trim();
-
-  // ƯU TIÊN KIỂM TRA DRAFT TRƯỚC
-  const isDraft = rawStatus === 'draft' || rawStatus === 'unpublished' || course.isPublished === false;
-
-  const isPublished =
-    !isDraft &&
-    (rawStatus === 'published' ||
-      rawStatus === '1' ||
-      rawStatus === 'active' ||
-      rawStatus === 'true' ||
-      course.isPublished === true);
-
-  const isArchived = rawStatus === 'archived' || rawStatus === '2';
+  // 2. isPublished: học viên đang thấy khóa học. hasDraft: có bản nháp chưa đăng (có thể đi cùng bản đang hiển thị).
+  const isPublished = Boolean(course.isPublished);
+  const hasDraft = String(course.status || '').toLowerCase() === 'draft';
 
   return (
-    <div className="flex flex-col bg-white border border-slate-200/80 hover:border-blue-200 shadow-sm rounded-2xl overflow-hidden hover:shadow-lg transition-all duration-300 group relative">
+    <div role="article" aria-label={course.title} className="flex flex-col bg-white border border-slate-200/80 hover:border-blue-200 shadow-sm rounded-2xl overflow-hidden hover:shadow-lg transition-all duration-300 group relative">
       
       {/* Badge Trạng thái */}
-      <div className="absolute top-3 right-3 z-10">
+      <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1.5">
         <span
           className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full shadow-sm backdrop-blur-md transition-all ${
             isPublished
               ? 'bg-emerald-100/90 text-emerald-800 border border-emerald-200'
-              : isArchived
-              ? 'bg-gray-100/90 text-gray-700 border border-gray-200'
               : 'bg-amber-100/90 text-amber-800 border border-amber-200'
           }`}
         >
@@ -61,12 +49,15 @@ const CourseCard = React.memo(({
               <CheckCircle size={12} className="text-emerald-600" />
               Đã xuất bản
             </>
-          ) : isArchived ? (
-            'Lưu trữ'
           ) : (
             'Bản nháp'
           )}
         </span>
+        {isPublished && hasDraft && (
+          <span className="px-3 py-1 text-xs font-semibold rounded-full shadow-sm bg-amber-100/90 text-amber-800 border border-amber-200">
+            Có thay đổi chưa đăng
+          </span>
+        )}
       </div>
 
       {/* Ảnh Khóa học */}
@@ -118,7 +109,7 @@ const CourseCard = React.memo(({
       </div>
 
       {/* Nút Thao tác */}
-      <div className="flex gap-2 p-4 pt-0">
+      <div className="flex flex-wrap gap-2 p-4 pt-0">
         <button
           onClick={() => onEdit(targetGroupId)}
           disabled={isLoading}
@@ -128,17 +119,18 @@ const CourseCard = React.memo(({
           Chỉnh sửa
         </button>
 
-        {!isPublished ? (
+        {hasDraft && (
           <button
             onClick={() => onPublish(targetGroupId)}
             disabled={isLoading}
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 text-sm font-semibold text-white bg-orange-500 rounded-xl hover:bg-orange-600 transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer shadow-sm shadow-orange-200"
           >
             {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Globe size={16} />}
-            Xuất bản
+            {isPublished ? 'Đăng bản mới' : 'Xuất bản'}
           </button>
-        ) : (
-          onUnpublish && (
+        )}
+
+        {isPublished && onUnpublish && (
             <button
               onClick={() => onUnpublish(targetGroupId)}
               disabled={isLoading}
@@ -147,8 +139,17 @@ const CourseCard = React.memo(({
               {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}
               Gỡ xuống
             </button>
-          )
         )}
+
+        <button
+          onClick={() => onDelete(course)}
+          disabled={isLoading}
+          aria-label={`Xóa khóa học ${course.title}`}
+          title="Xóa khóa học"
+          className="inline-flex items-center justify-center px-3 py-2.5 text-slate-500 bg-slate-100 rounded-xl hover:bg-rose-600 hover:text-white transition-all disabled:opacity-50 cursor-pointer"
+        >
+          <Trash2 size={16} />
+        </button>
       </div>
     </div>
   );

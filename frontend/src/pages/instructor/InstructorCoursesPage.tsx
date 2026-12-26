@@ -10,7 +10,8 @@ const CoursesPage: React.FC = () => {
     handleCreateCourse,
     handlePublish,
     handleUnpublish,
-    handleEditCourse
+    handleEditCourse,
+    handleDeleteCourse
   } = useInstructorCourses();
 
   // --- STATE TÌM KIẾM & BỘ LỌC ---
@@ -21,9 +22,8 @@ const CoursesPage: React.FC = () => {
   const counts = useMemo(() => {
     return courses.reduce(
       (acc, course) => {
-        const status = course.status?.toUpperCase();
-        if (status === 'DRAFT') acc.draft++;
-        if (status === 'PUBLISHED') acc.published++;
+        if (course.isPublished) acc.published++;
+        else acc.draft++;
         return acc;
       },
       { all: courses.length, draft: 0, published: 0 }
@@ -35,12 +35,11 @@ const CoursesPage: React.FC = () => {
     const keyword = searchTerm.trim().toLowerCase();
     return courses.filter((course) => {
       const matchesSearch = !keyword || course.title?.toLowerCase().includes(keyword);
-      const courseStatus = course.status?.toUpperCase();
 
       const matchesStatus =
         statusFilter === 'ALL' ||
-        (statusFilter === 'DRAFT' && courseStatus === 'DRAFT') ||
-        (statusFilter === 'PUBLISHED' && courseStatus === 'PUBLISHED');
+        (statusFilter === 'DRAFT' && !course.isPublished) ||
+        (statusFilter === 'PUBLISHED' && course.isPublished);
 
       return matchesSearch && matchesStatus;
     });
@@ -181,6 +180,7 @@ const CoursesPage: React.FC = () => {
                 onEdit={handleEditCourse}
                 onPublish={handlePublish}
                 onUnpublish={handleUnpublish}
+                onDelete={handleDeleteCourse}
               />
             );
           })}

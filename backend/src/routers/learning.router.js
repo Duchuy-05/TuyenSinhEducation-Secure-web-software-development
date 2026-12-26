@@ -1,10 +1,10 @@
-// Router học tập (khóa học, lớp học, ghi danh, lịch học, giáo trình) dùng MongoDB.
+// Router học tập (khóa học, lớp học, ghi danh, giáo trình) dùng MongoDB.
 const { Router } = require('express');
 const course = require('../controllers/course.controller');
+const myCourse = require('../controllers/my-course.controller');
 const syllabus = require('../controllers/course-syllabus.controller');
 const classes = require('../controllers/class.controller');
 const enrollment = require('../controllers/class-enrollment.controller');
-const schedule = require('../controllers/schedule.controller');
 const { verifyToken, isAdmin, requireRoles } = require('../middlewares/auth.middleware');
 const { uploadCourseImage } = require('../middlewares/upload.middleware');
 const { handleUploadError } = require('../middlewares/handleUploadError.middleware');
@@ -53,6 +53,7 @@ router.post('/courses/draft', verifyToken, body(validators.validateCourseCreate)
 router.get('/courses/draft/:courseGroupId', verifyToken, course.getDraft);
 router.put('/courses/draft/:courseGroupId', verifyToken, body(validators.validateCourseUpdate), course.updateDraft);
 router.post('/courses/:courseGroupId/publish', verifyToken, course.publish);
+router.delete('/courses/draft/:courseGroupId', verifyToken, course.removeDraft);
 router.patch('/courses/draft/:courseGroupId/unpublish', verifyToken, course.unpublish);
 router.get('/courses', course.getAll);
 router.get('/courses/pagination', pagination, course.getPaginated);
@@ -60,6 +61,13 @@ router.get('/courses/:id', course.getOne);
 router.post('/courses', verifyToken, isAdmin, uploadCourseImage.single('image'), handleUploadError, body(validators.validateAdminCourseCreate), course.create);
 router.put('/courses/:id', verifyToken, isAdmin, uploadCourseImage.single('image'), handleUploadError, body(validators.validateAdminCourseUpdate), course.update);
 router.delete('/courses/:id', verifyToken, isAdmin, course.remove);
+router.get('/admin/courses', verifyToken, isAdmin, pagination, course.getAdminPage);
+
+router.get('/my-courses', verifyToken, myCourse.getAll);
+router.get('/my-courses/stats', verifyToken, myCourse.getStats);
+router.get('/my-courses/:id', verifyToken, myCourse.getContent);
+router.put('/my-courses/:id/progress', verifyToken, body(validators.validateLessonProgress), myCourse.updateProgress);
+router.post('/my-courses/:id/quiz-answers', verifyToken, body(validators.validateQuizAnswer), myCourse.checkQuiz);
 
 router.get('/classes', classes.getAll);
 router.get('/classes/:id', classes.getOne);
@@ -72,14 +80,6 @@ router.post('/class-enrollments', verifyToken, staff, body(validators.validateEn
 router.post('/class-enrollments/bulk', verifyToken, staff, body(validators.validateEnrollmentBulk), enrollment.bulkCreate);
 router.put('/class-enrollments/:id', verifyToken, staff, body(validators.validateEnrollmentStatus), enrollment.update);
 router.delete('/class-enrollments/:id', verifyToken, staff, enrollment.remove);
-
-router.get('/schedules/my-upcoming', verifyToken, schedule.getMine);
-router.get('/schedules', verifyToken, classQuery, schedule.getByClass);
-router.get('/schedules/:id', verifyToken, schedule.getOne);
-router.post('/schedules', verifyToken, staff, body(validators.validateScheduleCreate), schedule.create);
-router.post('/schedules/bulk', verifyToken, staff, body(validators.validateScheduleBulk), schedule.bulkCreate);
-router.put('/schedules/:id', verifyToken, staff, body(validators.validateScheduleUpdate), schedule.update);
-router.delete('/schedules/:id', verifyToken, staff, schedule.remove);
 
 router.get('/syllabi', syllabus.getAll);
 router.get('/syllabi/:id', syllabus.getOne);

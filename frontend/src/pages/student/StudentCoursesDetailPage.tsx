@@ -1,276 +1,178 @@
-// import React, { useState } from 'react';
-// import { 
-//     PlayCircle, CheckCircle, Lock, 
-//     FileText, MessageCircle, FileQuestion, 
-//     ChevronDown, ChevronUp, Play 
-// } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { myCourseApi } from '../../services/my-course.api';
+import type { MyCourseContent } from '../../services/my-course.api';
+import LessonBlock from './LessonBlock';
 
-// // --- MOCK DATA ---
-// const courseData = {
-//     title: "21 Ngày Thành Thạo Canva Thiết Kế Chuyên Nghiệp",
-//     progress: 45,
-//     chapters: [
-//         {
-//             id: 'ch1',
-//             title: "Chương 1: Giới thiệu chung",
-//             lessons: [
-//                 { id: 'l1', title: "Bài 1: Làm quen với giao diện", type: 'video', duration: '12:00', status: 'completed' },
-//                 { id: 'l2', title: "Bài 2: Các công cụ cơ bản", type: 'video', duration: '15:30', status: 'completed' },
-//             ]
-//         },
-//         {
-//             id: 'ch2',
-//             title: "Chương 2: Thực hành thiết kế",
-//             lessons: [
-//                 { id: 'l3', title: "Bài 3: Thiết kế banner Facebook", type: 'video', duration: '20:15', status: 'playing' },
-//                 { id: 'l4', title: "Bài tập thực hành", type: 'quiz', duration: '10 câu', status: 'locked' },
-//                 { id: 'l5', title: "Bài 4: Thiết kế Instagram Post", type: 'video', duration: '18:00', status: 'locked' },
-//             ]
-//         },
-//         {
-//             id: 'ch3',
-//             title: "Chương 3: Nâng cao & Mẹo hay",
-//             lessons: [
-//                 { id: 'l6', title: "Bài 5: Hiệu ứng chữ", type: 'video', duration: '14:20', status: 'locked' },
-//                 { id: 'l7', title: "Bài 6: Xóa nền và bóng", type: 'video', duration: '22:10', status: 'locked' },
-//                 { id: 'l8', title: "Kiểm tra cuối khóa", type: 'quiz', duration: '20 câu', status: 'locked' },
-//             ]
-//         }
-//     ]
-// };
+interface LoadError { status?: number; message: string }
 
-// const tabs = [
-//     { id: 'content', label: 'Nội dung', icon: <FileText size={18} /> },
-//     { id: 'documents', label: 'Tài liệu', icon: <FileText size={18} /> },
-//     { id: 'quiz', label: 'Quiz', icon: <FileQuestion size={18} /> },
-//     { id: 'discussion', label: 'Thảo luận', icon: <MessageCircle size={18} /> },
-// ];
+const StudentCoursesDetailPage: React.FC = () => {
+    const { id = '' } = useParams<{ id: string }>();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [course, setCourse] = useState<MyCourseContent | null>(null);
+    const [error, setError] = useState<LoadError | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [hasSaveError, setHasSaveError] = useState(false);
+    const topRef = useRef<HTMLDivElement>(null);
+    const latestId = useRef(id);
 
-// const StudentCoursesDetailPage: React.FC = () => {
-//     const [activeTab, setActiveTab] = useState('content');
-//     const [expandedChapters, setExpandedChapters] = useState<string[]>(['ch1', 'ch2']); // Mặc định mở 2 chương đầu
-//     const [activeLesson, setActiveLesson] = useState('l3'); // Bài đang học
+    const load = useCallback(async () => {
+        latestId.current = id;
+        setCourse(null);
+        setError(null);
+        try {
+            const data = await myCourseApi.getContent(id);
+            if (latestId.current === id) setCourse(data);
+        } catch (err: unknown) {
+            const response = (err as { response?: { status?: number; data?: { message?: string } } })?.response;
+            if (latestId.current === id) setError({ status: response?.status, message: response?.data?.message || 'Không tải được khóa học.' });
+        }
+    }, [id]);
 
-//     const toggleChapter = (chapterId: string) => {
-//         setExpandedChapters(prev => 
-//             prev.includes(chapterId) 
-//                 ? prev.filter(id => id !== chapterId)
-//                 : [...prev, chapterId]
-//         );
-//     };
+    useEffect(() => { load(); }, [load]);
 
-//     return (
-//         <div className="bg-[#F5F7FA] min-h-screen">
-//             {/* Vùng Content chính */}
-//             <div className="max-w-[1600px] mx-auto p-4 lg:p-6">
-                
-//                 {/* Header Tiêu đề (Chỉ hiện ở mobile, desktop ẩn đi nhường chỗ) */}
-//                 <div className="mb-4 lg:hidden">
-//                     <h1 className="text-xl font-bold text-gray-800">{courseData.title}</h1>
-//                 </div>
+    const backLink = (
+        <Link to="/my-courses" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#E5664B]">
+            <ArrowLeft size={16} /> Khóa học của tôi
+        </Link>
+    );
 
-//                 {/* Grid Layout (75% - 25%) */}
-//                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                    
-//                     {/* ========================================================== */}
-//                     {/* CỘT TRÁI (75%) - VIDEO & TABS CONTENT                      */}
-//                     {/* ========================================================== */}
-//                     <div className="lg:col-span-3 space-y-6">
-                        
-//                         {/* 1. Trình phát Video (Video Player) */}
-//                         <div className="bg-black w-full aspect-video rounded-2xl overflow-hidden relative group shadow-lg">
-//                             {/* Nền cover mô phỏng */}
-//                             <img 
-//                                 src="https://images.unsplash.com/photo-1626785774573-4b799315345d?auto=format&fit=crop&q=80&w=1600" 
-//                                 alt="Video Thumbnail" 
-//                                 className="w-full h-full object-cover opacity-70 group-hover:opacity-50 transition-opacity duration-300"
-//                             />
-                            
-//                             {/* Nút Play siêu to */}
-//                             <div className="absolute inset-0 flex items-center justify-center cursor-pointer">
-//                                 <div className="w-20 h-20 bg-[#E5664B] bg-opacity-90 rounded-full flex items-center justify-center text-white transform group-hover:scale-110 transition-all duration-300 shadow-[0_0_20px_rgba(229,102,75,0.4)]">
-//                                     <Play size={36} className="ml-2" fill="currentColor" />
-//                                 </div>
-//                             </div>
+    if (error) {
+        return (
+            <div className="p-4 lg:p-8 max-w-7xl mx-auto space-y-6">
+                {backLink}
+                <div className="bg-white rounded-xl border border-[#E5E7EB] p-12 text-center">
+                    <p className="text-lg font-semibold text-[#1F2937] mb-5">{error.message}</p>
+                    {error.status === 403 ? (
+                        <Link to={`/khoa-hoc/${id}`} className="inline-block bg-[#E5664B] hover:bg-[#d6553a] text-white font-medium py-2.5 px-6 rounded-lg text-sm">
+                            Xem trang khóa học
+                        </Link>
+                    ) : (
+                        <button type="button" onClick={load} className="bg-[#E5664B] hover:bg-[#d6553a] text-white font-medium py-2.5 px-6 rounded-lg text-sm cursor-pointer">
+                            Thử lại
+                        </button>
+                    )}
+                </div>
+            </div>
+        );
+    }
 
-//                             {/* Tiêu đề bài học overlay */}
-//                             <div className="absolute top-0 left-0 right-0 p-4 bg-gradient-to-b from-black/80 to-transparent">
-//                                 <h2 className="text-white font-medium text-lg">Bài 3: Thiết kế banner Facebook</h2>
-//                             </div>
-//                         </div>
+    if (!course) return <p className="text-gray-500 text-center py-16">Đang tải khóa học...</p>;
 
-//                         {/* 2. Tabs Navigation */}
-//                         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-//                             <div className="flex border-b border-gray-100 overflow-x-auto scrollbar-hide">
-//                                 {tabs.map(tab => (
-//                                     <button
-//                                         key={tab.id}
-//                                         onClick={() => setActiveTab(tab.id)}
-//                                         className={`flex items-center gap-2 px-6 py-4 text-sm font-bold whitespace-nowrap border-b-2 transition-colors ${
-//                                             activeTab === tab.id 
-//                                                 ? 'border-[#E5664B] text-[#E5664B]' 
-//                                                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-//                                         }`}
-//                                     >
-//                                         {tab.icon}
-//                                         {tab.label}
-//                                     </button>
-//                                 ))}
-//                             </div>
+    // Bài đang học nằm trên địa chỉ trang (?bai=...) để tải lại trang không bị quay về bài đầu.
+    const lessons = course.units.flatMap((unit) => unit.lessons);
+    const currentIndex = Math.max(0, lessons.findIndex((lesson) => lesson.id === searchParams.get('bai')));
+    const lesson = lessons[currentIndex];
+    const isCompleted = (lessonId: string) => course.completedLessonIds.includes(lessonId);
+    const completedCount = lessons.filter((item) => isCompleted(item.id)).length;
 
-//                             {/* 3. Nội dung của Tab */}
-//                             <div className="p-6">
-//                                 {activeTab === 'content' && (
-//                                     <div className="space-y-4">
-//                                         <h3 className="text-xl font-bold text-gray-800">Mô tả bài học</h3>
-//                                         <p className="text-gray-600 leading-relaxed">
-//                                             Trong bài học này, chúng ta sẽ áp dụng các công cụ cơ bản đã học ở chương 1 để thực hành tạo ra một Banner quảng cáo hoàn chỉnh cho nền tảng Facebook. Bạn sẽ học được tư duy bố cục, cách chọn màu sắc đồng nhất và những quy chuẩn kích thước quan trọng của Facebook.
-//                                         </p>
-//                                     </div>
-//                                 )}
-//                                 {activeTab === 'documents' && (
-//                                     <div className="space-y-3">
-//                                         <div className="p-4 rounded-xl border border-gray-200 flex items-center justify-between hover:border-[#E5664B] cursor-pointer group transition-colors">
-//                                             <div className="flex items-center gap-3">
-//                                                 <FileText className="text-gray-400 group-hover:text-[#E5664B]" />
-//                                                 <span className="font-medium text-gray-700 group-hover:text-[#E5664B]">Slide_Bai3_BannerFB.pdf</span>
-//                                             </div>
-//                                             <span className="text-sm text-gray-500">2.4 MB</span>
-//                                         </div>
-//                                         <div className="p-4 rounded-xl border border-gray-200 flex items-center justify-between hover:border-[#E5664B] cursor-pointer group transition-colors">
-//                                             <div className="flex items-center gap-3">
-//                                                 <FileText className="text-gray-400 group-hover:text-[#E5664B]" />
-//                                                 <span className="font-medium text-gray-700 group-hover:text-[#E5664B]">TaiNguyenHinhAnh.zip</span>
-//                                             </div>
-//                                             <span className="text-sm text-gray-500">15 MB</span>
-//                                         </div>
-//                                     </div>
-//                                 )}
-//                                 {activeTab === 'quiz' && (
-//                                     <div className="text-center py-8">
-//                                         <div className="w-16 h-16 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-4 text-[#E5664B]">
-//                                             <FileQuestion size={32} />
-//                                         </div>
-//                                         <h3 className="text-lg font-bold text-gray-800">Chưa có bài tập</h3>
-//                                         <p className="text-gray-500 mt-2">Bài học này không có bài tập trắc nghiệm đính kèm.</p>
-//                                     </div>
-//                                 )}
-//                                 {activeTab === 'discussion' && (
-//                                     <div className="text-center py-8">
-//                                         <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-500">
-//                                             <MessageCircle size={32} />
-//                                         </div>
-//                                         <h3 className="text-lg font-bold text-gray-800">Thảo luận bài học</h3>
-//                                         <p className="text-gray-500 mt-2 mb-6">Hãy đặt câu hỏi nếu bạn gặp khó khăn nhé!</p>
-//                                         <button className="bg-[#E5664B] text-white px-6 py-2.5 rounded-xl font-medium hover:bg-orange-600 transition-colors">
-//                                             Đặt câu hỏi mới
-//                                         </button>
-//                                     </div>
-//                                 )}
-//                             </div>
-//                         </div>
+    const toggleCompleted = async (lessonId: string) => {
+        const completed = !isCompleted(lessonId);
+        setIsSaving(true);
+        setHasSaveError(false);
+        try {
+            await myCourseApi.setLessonCompleted(id, lessonId, completed);
+            setCourse((current) => current && current.id === course.id ? {
+                ...current,
+                completedLessonIds: completed
+                    ? [...current.completedLessonIds, lessonId]
+                    : current.completedLessonIds.filter((item) => item !== lessonId),
+            } : current);
+        } catch (err) {
+            console.error('Lỗi lưu tiến độ học:', err);
+            setHasSaveError(true);
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
-//                     </div>
+    const openLesson = (lessonId: string) => {
+        setHasSaveError(false);
+        setSearchParams({ bai: lessonId }, { replace: true });
+        topRef.current?.scrollIntoView?.({ block: 'start' });
+    };
 
-//                     {/* ========================================================== */}
-//                     {/* CỘT PHẢI (25%) - PROGRESS & CURRICULUM                     */}
-//                     {/* ========================================================== */}
-//                     <div className="lg:col-span-1 space-y-6">
-                        
-//                         {/* 1. Thanh Tiến Độ (Progress Widget) */}
-//                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-//                             <h3 className="font-bold text-gray-800 mb-4 hidden lg:block">{courseData.title}</h3>
-//                             <div className="flex justify-between items-center text-sm mb-2">
-//                                 <span className="text-gray-600 font-medium">Tiến độ hoàn thành</span>
-//                                 <span className="text-[#E5664B] font-bold">{courseData.progress}%</span>
-//                             </div>
-//                             <div className="w-full bg-gray-100 rounded-full h-2.5 mb-2">
-//                                 <div 
-//                                     className="bg-[#E5664B] h-2.5 rounded-full transition-all duration-1000" 
-//                                     style={{ width: `${courseData.progress}%` }}
-//                                 ></div>
-//                             </div>
-//                             <p className="text-xs text-gray-500 text-center">Đã hoàn thành 2/8 bài học</p>
-//                         </div>
+    return (
+        <div ref={topRef} className="p-4 lg:p-8 max-w-7xl mx-auto space-y-6">
+            <div className="space-y-2">
+                {backLink}
+                <h1 className="text-2xl font-bold text-[#1F2937] break-words">{course.title}</h1>
+                {course.teacher?.fullName && <p className="text-sm text-gray-500">Giảng viên: {course.teacher.fullName}</p>}
+            </div>
 
-//                         {/* 2. Danh sách Bài học (Curriculum Accordion) */}
-//                         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-[calc(100vh-280px)] min-h-[400px]">
-//                             <div className="p-4 border-b border-gray-100 bg-gray-50 flex-shrink-0">
-//                                 <h3 className="font-bold text-gray-800">Nội dung khóa học</h3>
-//                             </div>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+                <article className="bg-white rounded-2xl border border-[#E5E7EB] p-5 lg:p-8 min-w-0">
+                    {lesson ? (
+                        <>
+                            <h2 className="text-xl font-bold text-[#1F2937] mb-6 break-words">{lesson.title}</h2>
+                            <div className="space-y-6">
+                                {lesson.blocks.length
+                                    ? lesson.blocks.map((block) => <LessonBlock key={`${lesson.id}-${block.id}`} courseId={id} block={block} />)
+                                    : <p className="text-gray-500">Bài học này chưa có nội dung.</p>}
+                            </div>
+                            <div className="mt-10 text-center">
+                                <button
+                                    type="button"
+                                    aria-pressed={isCompleted(lesson.id)}
+                                    disabled={isSaving}
+                                    onClick={() => toggleCompleted(lesson.id)}
+                                    className={`inline-flex items-center gap-2 font-medium py-2.5 px-6 rounded-lg text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${isCompleted(lesson.id) ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#E5664B] hover:bg-[#d6553a] text-white'}`}
+                                >
+                                    <CheckCircle size={16} /> {isCompleted(lesson.id) ? 'Đã hoàn thành bài học' : 'Đánh dấu hoàn thành'}
+                                </button>
+                                {hasSaveError && <p role="alert" className="mt-2 text-sm text-red-600">Chưa lưu được, vui lòng thử lại.</p>}
+                            </div>
+                            <div className="flex justify-between gap-3 mt-6 pt-5 border-t border-gray-100">
+                                <button
+                                    type="button"
+                                    disabled={currentIndex === 0}
+                                    onClick={() => openLesson(lessons[currentIndex - 1].id)}
+                                    className="flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-[#E5664B] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                    <ChevronLeft size={16} /> Bài trước
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={currentIndex === lessons.length - 1}
+                                    onClick={() => openLesson(lessons[currentIndex + 1].id)}
+                                    className="flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-[#E5664B] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                    Bài tiếp theo <ChevronRight size={16} />
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <p className="text-gray-500">Khóa học này chưa có bài học trực tuyến.</p>
+                    )}
+                </article>
 
-//                             {/* Khu vực cuộn (Scrollable area) */}
-//                             <div className="overflow-y-auto flex-1 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
-//                                 {courseData.chapters.map((chapter) => {
-//                                     const isExpanded = expandedChapters.includes(chapter.id);
-//                                     return (
-//                                         <div key={chapter.id} className="border-b border-gray-100 last:border-0">
-                                            
-//                                             {/* Tiêu đề Chương (Accordion Header) */}
-//                                             <button 
-//                                                 onClick={() => toggleChapter(chapter.id)}
-//                                                 className="w-full px-4 py-3 flex items-center justify-between bg-white hover:bg-gray-50 transition-colors"
-//                                             >
-//                                                 <span className="font-bold text-sm text-gray-800 text-left pr-4">
-//                                                     {chapter.title}
-//                                                 </span>
-//                                                 <span className="text-gray-400 flex-shrink-0">
-//                                                     {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-//                                                 </span>
-//                                             </button>
+                <nav aria-label="Nội dung khóa học" className="bg-white rounded-2xl border border-[#E5E7EB] p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-120px)] overflow-y-auto">
+                    <h2 className="font-bold text-[#1F2937]">Nội dung khóa học</h2>
+                    <p className="text-xs text-gray-500 mt-1 mb-3">Đã hoàn thành {completedCount}/{lessons.length} bài</p>
+                    {course.units.map((unit) => (
+                        <div key={unit.id} className="mb-4">
+                            <h3 className="text-sm font-semibold text-gray-600 mb-1 break-words">{unit.title}</h3>
+                            {unit.description && <p className="text-sm text-gray-500 whitespace-pre-wrap break-words">{unit.description}</p>}
+                            {unit.lessons.map((item) => (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    aria-current={item.id === lesson?.id ? 'true' : undefined}
+                                    onClick={() => openLesson(item.id)}
+                                    className={`w-full text-left text-sm px-3 py-2 rounded-lg cursor-pointer break-words ${item.id === lesson?.id ? 'bg-orange-50 text-[#E5664B] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
+                                >
+                                    {isCompleted(item.id) && <CheckCircle size={14} aria-label="Đã hoàn thành" className="inline mr-1.5 text-emerald-600" />}
+                                    {item.title}
+                                    {item.duration && <span className="ml-2 text-xs text-gray-400">{item.duration}</span>}
+                                </button>
+                            ))}
+                        </div>
+                    ))}
+                </nav>
+            </div>
+        </div>
+    );
+};
 
-//                                             {/* Danh sách bài học trong Chương */}
-//                                             {isExpanded && (
-//                                                 <div className="bg-gray-50/50 pb-2">
-//                                                     {chapter.lessons.map(lesson => {
-//                                                         const isActive = activeLesson === lesson.id;
-//                                                         return (
-//                                                             <div 
-//                                                                 key={lesson.id}
-//                                                                 onClick={() => {
-//                                                                     if(lesson.status !== 'locked') setActiveLesson(lesson.id);
-//                                                                 }}
-//                                                                 className={`px-4 py-3 flex gap-3 group transition-colors ${
-//                                                                     isActive 
-//                                                                         ? 'bg-orange-50 cursor-default' 
-//                                                                         : lesson.status === 'locked'
-//                                                                             ? 'opacity-60 cursor-not-allowed'
-//                                                                             : 'hover:bg-gray-100 cursor-pointer'
-//                                                                 }`}
-//                                                             >
-//                                                                 {/* Icon trạng thái bài học */}
-//                                                                 <div className="flex-shrink-0 mt-0.5">
-//                                                                     {lesson.status === 'completed' && <CheckCircle size={18} className="text-green-500" />}
-//                                                                     {lesson.status === 'playing' && <PlayCircle size={18} className="text-[#E5664B]" />}
-//                                                                     {lesson.status === 'locked' && <Lock size={18} className="text-gray-400" />}
-//                                                                 </div>
-
-//                                                                 {/* Tên bài học và thời lượng */}
-//                                                                 <div className="flex-1">
-//                                                                     <p className={`text-sm ${isActive ? 'font-bold text-[#E5664B]' : 'font-medium text-gray-700 group-hover:text-gray-900'}`}>
-//                                                                         {lesson.title}
-//                                                                     </p>
-//                                                                     <div className="flex items-center gap-1.5 mt-1 text-xs text-gray-500">
-//                                                                         {lesson.type === 'video' ? <PlayCircle size={12} /> : <FileQuestion size={12} />}
-//                                                                         <span>{lesson.duration}</span>
-//                                                                     </div>
-//                                                                 </div>
-//                                                             </div>
-//                                                         )
-//                                                     })}
-//                                                 </div>
-//                                             )}
-//                                         </div>
-//                                     )
-//                                 })}
-//                             </div>
-//                         </div>
-
-//                     </div>
-//                 </div>
-//             </div>
-//         </div>
-//     );
-// };
-
-// export default StudentCoursesDetailPage;
+export default StudentCoursesDetailPage;

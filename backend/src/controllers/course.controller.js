@@ -1,5 +1,5 @@
 const service = require('../services/course.service');
-const { serializeCourse } = require('../serializers/learning.serializer');
+const { serializeCourseContent } = require('../serializers/learning.serializer');
 const { successHandler } = require('../utils/response-handler');
 const { getActor } = require('../utils/actor');
 const { AppError } = require('../utils/app-error');
@@ -42,11 +42,20 @@ async function getMine(req, res) {
   );
 }
 
+// Toàn bộ khóa học cho trang quản trị, gồm cả bản nháp của giảng viên.
+async function getAdminPage(req, res) {
+  const { page, limit } = req.validated.query;
+  const result = await service.findAdminPage(page, limit, getActor(req));
+  return res.status(200).json(
+    successHandler(200, 'Lấy danh sách khóa học thành công', result),
+  );
+}
+
 // Tạo khóa học mới.
 async function create(req, res) {
   const result = await service.create(req.validated.body, getActor(req));
   return res.status(201).json(
-    successHandler(201, 'Tạo khóa học thành công', serializeCourse(result)),
+    successHandler(201, 'Tạo khóa học thành công', serializeCourseContent(result)),
   );
 }
 
@@ -58,7 +67,7 @@ async function update(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Cập nhật khóa học thành công', serializeCourse(result)),
+    successHandler(200, 'Cập nhật khóa học thành công', serializeCourseContent(result)),
   );
 }
 
@@ -76,7 +85,7 @@ async function remove(req, res) {
 async function createDraft(req, res) {
   const result = await service.createDraft(req.validated.body.title, getActor(req));
   return res.status(201).json(
-    successHandler(201, 'Tạo bản nháp thành công', serializeCourse(result)),
+    successHandler(201, 'Tạo bản nháp thành công', serializeCourseContent(result)),
   );
 }
 
@@ -87,7 +96,7 @@ async function getDraft(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Lấy bản nháp thành công', serializeCourse(result)),
+    successHandler(200, 'Lấy bản nháp thành công', serializeCourseContent(result)),
   );
 }
 
@@ -99,7 +108,7 @@ async function updateDraft(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Cập nhật bản nháp thành công', serializeCourse(result)),
+    successHandler(200, 'Cập nhật bản nháp thành công', serializeCourseContent(result)),
   );
 }
 
@@ -110,7 +119,15 @@ async function publish(req, res) {
     getActor(req),
   );
   return res.status(200).json(
-    successHandler(200, 'Xuất bản khóa học thành công', serializeCourse(result)),
+    successHandler(200, 'Xuất bản khóa học thành công', serializeCourseContent(result)),
+  );
+}
+
+// Giảng viên xóa khóa học của mình. Service trả 409 nếu còn lớp học hoặc đã có thanh toán.
+async function removeDraft(req, res) {
+  await service.removeDraftGroup(req.validated.courseGroupId, getActor(req));
+  return res.status(200).json(
+    successHandler(200, 'Xóa khóa học thành công', null),
   );
 }
 
@@ -129,6 +146,7 @@ module.exports = {
   getAll,
   getMine,
   getPaginated,
+  getAdminPage,
   getOne,
   create,
   update,
@@ -136,6 +154,7 @@ module.exports = {
   createDraft,
   getDraft,
   updateDraft,
+  removeDraft,
   publish,
   unpublish,
 };

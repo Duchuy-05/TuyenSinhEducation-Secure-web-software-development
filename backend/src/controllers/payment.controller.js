@@ -1,19 +1,9 @@
-const { PayOS } = require('@payos/node');
 const payment = require('../services/payment.service');
 const webhook = require('../services/payment-webhook.service');
 const { serializePayment } = require('../serializers/commerce.serializer');
-const { getRequiredEnvValue } = require('../config/env');
+const { getPayOS } = require('../config/payos.config');
 const { successHandler } = require('../utils/response-handler');
 const { getActor } = require('../utils/actor');
-
-// Tạo client PayOS mỗi lần gọi, đọc khóa từ biến môi trường lúc chạy.
-function getPayOS() {
-  return new PayOS({
-    clientId: getRequiredEnvValue('PAYOS_CLIENT_ID'),
-    apiKey: getRequiredEnvValue('PAYOS_API_KEY'),
-    checksumKey: getRequiredEnvValue('PAYOS_CHECKSUM_KEY'),
-  });
-}
 
 // Tạo link/QR thanh toán cho một khóa học (yêu cầu đăng nhập).
 async function createLink(req, res) {
@@ -51,10 +41,18 @@ async function getOrder(req, res) {
   );
 }
 
+// Kiểm tra lại đơn với PayOS và ghi nhận nếu đã trả đủ tiền.
+async function confirmOrder(req, res) {
+  const order = await webhook.confirmOrder(req.params.orderCode, getActor(req), { payos: getPayOS() });
+  return res.status(200).json(
+    successHandler(200, 'Kiểm tra thanh toán thành công', serializePayment(order)),
+  );
+}
+
 // Webhook từ PayOS. Định dạng phản hồi { error, message, data } là bắt buộc theo PayOS.
 async function handleWebhook(req, res) {
   await webhook.handlePayOSWebhook(req.body, getPayOS());
   return res.status(200).json({ error: 0, message: 'ok', data: null });
 }
 
-module.exports = { createLink, getOrder, handleWebhook };
+module.exports = { createLink, getOrder, confirmOrder, handleWebhook };

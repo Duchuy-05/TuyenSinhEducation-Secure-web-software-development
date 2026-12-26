@@ -13,7 +13,7 @@ function sendError(err, req, res, next) {
   } else if (err?.type === 'entity.parse.failed') {
     status = 400; message = 'Invalid JSON';
   } else if (err?.type === 'entity.too.large') {
-    status = 413; message = 'Request body too large';
+    status = 413; message = 'Nội dung gửi lên vượt quá dung lượng cho phép';
   } else if (err instanceof MongooseError.ValidationError) {
     status = 400; message = 'Invalid input';
   } else if (err?.code === 11000) {

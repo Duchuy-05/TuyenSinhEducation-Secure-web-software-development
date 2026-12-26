@@ -45,7 +45,16 @@ interface CourseState {
   blocksByLesson: Record<string, Block[]>;
   activeLesson: Lesson | null;
   isLoading: boolean;
+  loadedCourseId: string | null; // Khóa học mà dữ liệu trong store đang thuộc về
+  loadError: string | null;
+  pendingUploads: number; // Số ảnh/video bài học đang tải lên
 
+  saveStatus: 'saved' | 'dirty' | 'saving' | 'error';
+  saveError: string | null;
+
+  // Lưu ngay các thay đổi đang chờ tự động lưu. Trả về false nếu không lưu được.
+  flushChanges: () => Promise<boolean>;
+  trackUpload: <T>(upload: Promise<T>) => Promise<T>;
   fetchDraftData: (courseId: string) => Promise<void>;
   saveDraft: (courseId: string) => Promise<boolean>;
   publishCourse: (courseId: string) => Promise<boolean>;
@@ -126,22 +135,82 @@ const generateUniqueId = (prefix: string) => {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 };
 
-const buildFormattedSyllabus = (courseData: Unit[], blocksByLesson: Record<string, Block[]>) => {
-  return courseData.map((unit, index) => {
-    const lessonsWithBlocks = (unit.items || []).map((lesson) => ({
-      ...lesson,
-      blocks: blocksByLesson[lesson.id] || [],
-    }));
+const buildDraftPayload = ({ courseDetails, courseData, blocksByLesson }: CourseState): any => ({
+  ...courseDetails,
+  courseData,
+  blocks: blocksByLesson,
+});
 
-    return {
-      orderIndex: index + 1,
-      title: unit.title,
-      description: JSON.stringify(lessonsWithBlocks),
-      lessons: lessonsWithBlocks,
-      items: lessonsWithBlocks,
-    };
-  });
+// Bản cũ từng lưu link blob: (chỉ sống trong tab đã tạo ra nó). Link này không mở lại được nên bỏ đi để giảng viên chọn lại file.
+const dropDeadBlobLink = (data: Record<string, unknown>): Record<string, unknown> => {
+  if (typeof data.url !== 'string' || !data.url.startsWith('blob:')) return data;
+  const { url: _url, file: _file, ...rest } = data;
+  return rest;
 };
+
+const canSave = (state: CourseState, courseId: string): boolean => {
+  if (state.loadedCourseId !== courseId) {
+    Swal.fire('Chưa thể lưu', 'Dữ liệu khóa học chưa được tải xong. Vui lòng tải lại.', 'warning');
+    return false;
+  }
+  if (state.pendingUploads > 0) {
+    Swal.fire('Chưa thể lưu', 'Ảnh hoặc video đang được tải lên. Vui lòng đợi rồi lưu lại.', 'warning');
+    return false;
+  }
+  return true;
+};
+
+const AUTOSAVE_DELAY = 1500;
+let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
+let runningSave: Promise<void> | null = null;
+
+const getErrorMessage = (error: unknown, fallback: string): string =>
+  (error as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
+
+// So sánh phần nội dung được lưu. Trạng thái xuất bản do server quản lý nên không tính là thay đổi.
+const hasSameContent = (a: CourseState, b: CourseState): boolean =>
+  a.courseData === b.courseData &&
+  a.blocksByLesson === b.blocksByLesson &&
+  (a.courseDetails === b.courseDetails ||
+    JSON.stringify({ ...a.courseDetails, status: '' }) === JSON.stringify({ ...b.courseDetails, status: '' }));
+
+const waitForRunningSave = async () => {
+  while (runningSave) await runningSave.catch(() => {});
+};
+
+// Mọi lần lưu đều đi qua đây và chạy lần lượt, để bản cũ không ghi đè bản mới.
+const persistDraft = async (): Promise<void> => {
+  clearTimeout(autosaveTimer);
+  await waitForRunningSave();
+  const snapshot = useCourseStore.getState();
+  const courseId = snapshot.loadedCourseId;
+  if (!courseId) return;
+
+  const isStillOpen = () => useCourseStore.getState().loadedCourseId === courseId;
+  const save = async () => {
+    useCourseStore.setState({ saveStatus: 'saving', saveError: null });
+    try {
+      await instructorCourseApi.updateDraft(courseId, buildDraftPayload(snapshot));
+      if (isStillOpen()) {
+        useCourseStore.setState({ saveStatus: hasSameContent(useCourseStore.getState(), snapshot) ? 'saved' : 'dirty' });
+      }
+    } catch (error) {
+      if (isStillOpen()) {
+        useCourseStore.setState({ saveStatus: 'error', saveError: getErrorMessage(error, 'Vui lòng kiểm tra kết nối mạng.') });
+      }
+      throw error;
+    }
+  };
+  runningSave = save();
+  try {
+    await runningSave;
+  } finally {
+    runningSave = null;
+  }
+};
+
+// Mã của lần tải gần nhất, để bỏ qua phản hồi đến muộn của khóa học khác.
+let latestFetch = 0;
 
 // ==========================================
 // 3. ZUSTAND STORE
@@ -153,6 +222,32 @@ export const useCourseStore = create<CourseState>((set, get) => ({
   blocksByLesson: {},
   activeLesson: null,
   isLoading: false,
+  loadedCourseId: null,
+  loadError: null,
+  pendingUploads: 0,
+  saveStatus: 'saved',
+  saveError: null,
+
+  flushChanges: async () => {
+    await waitForRunningSave();
+    if (get().saveStatus === 'saved') return true;
+    try {
+      await persistDraft();
+      return true;
+    } catch (error) {
+      console.error('Lỗi khi tự động lưu:', error);
+      return false;
+    }
+  },
+
+  trackUpload: async (upload) => {
+    set((state) => ({ pendingUploads: state.pendingUploads + 1 }));
+    try {
+      return await upload;
+    } finally {
+      set((state) => ({ pendingUploads: state.pendingUploads - 1 }));
+    }
+  },
 
   resetStore: () => {
     set({
@@ -161,13 +256,27 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       blocksByLesson: {},
       activeLesson: null,
       isLoading: false,
+      loadedCourseId: null,
+      loadError: null,
+      saveStatus: 'saved',
+      saveError: null,
     });
   },
 
   fetchDraftData: async (courseId) => {
+    const fetchId = ++latestFetch;
+    if (get().saveStatus !== 'saved') {
+      const saved = await get().flushChanges();
+      if (fetchId !== latestFetch) return;
+      // Mở lại đúng khóa học còn thay đổi chưa lưu được: giữ nguyên nội dung đang có thay vì tải bản cũ đè lên.
+      if (!saved && get().loadedCourseId === courseId) return;
+    }
+    // Xóa dữ liệu khóa học trước đó để không thể lưu nhầm sang khóa học này.
+    get().resetStore();
     set({ isLoading: true });
     try {
       const data: Course = await instructorCourseApi.getDraft(courseId);
+      if (fetchId !== latestFetch) return;
 
       const publishedIds = getLocalPublishedIds();
       const isLocallyPublished = publishedIds.includes(String(courseId).trim());
@@ -212,7 +321,7 @@ export const useCourseStore = create<CourseState>((set, get) => ({
           ? list.map((b: any) => ({
             id: String(b.id || generateUniqueId('block')),
             type: String(b.type || 'text'),
-            data: b.data || b.content || {}, // Tự động nhận diện data hoặc content từ backend
+            data: dropDeadBlobLink(b.data || b.content || {}), // Tự động nhận diện data hoặc content từ backend
           }))
           : [];
       });
@@ -236,33 +345,25 @@ export const useCourseStore = create<CourseState>((set, get) => ({
         courseData: normalizedCourseData,
         blocksByLesson: normalizedBlocks,
         activeLesson: firstLesson,
+        loadedCourseId: courseId,
       });
     } catch (error: unknown) {
+      if (fetchId !== latestFetch) return;
       console.error('Lỗi khi tải dữ liệu bản nháp:', error);
       const err = error as { response?: { data?: { message?: string } } };
       const message = err?.response?.data?.message || 'Không thể tải dữ liệu khóa học';
-      Swal.fire('Lỗi', message, 'error');
+      set({ loadError: message });
     } finally {
-      set({ isLoading: false });
+      if (fetchId === latestFetch) set({ isLoading: false });
     }
   },
 
   saveDraft: async (courseId) => {
     const state = get();
+    if (!canSave(state, courseId)) return false;
     Swal.fire({ title: 'Đang lưu bản nháp...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     try {
-      const formattedSyllabus = buildFormattedSyllabus(state.courseData, state.blocksByLesson);
-
-      // Ép kiểu payload thành any để bỏ qua kiểm tra strict type của API cho các trường mở rộng
-      const payload: any = {
-        ...state.courseDetails,
-        courseData: state.courseData,
-        syllabus: formattedSyllabus,
-        blocksByLesson: state.blocksByLesson,
-        blocks: state.blocksByLesson,
-      };
-
-      await instructorCourseApi.updateDraft(courseId, payload);
+      await persistDraft();
 
       Swal.fire('Thành công', 'Đã lưu bản nháp thành công', 'success');
       return true;
@@ -277,20 +378,10 @@ export const useCourseStore = create<CourseState>((set, get) => ({
 
   publishCourse: async (courseId) => {
     const state = get();
+    if (!canSave(state, courseId)) return false;
     Swal.fire({ title: 'Đang xuất bản khóa học...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     try {
-      const formattedSyllabus = buildFormattedSyllabus(state.courseData, state.blocksByLesson);
-
-      const payload: any = {
-        ...state.courseDetails,
-        status: 'PUBLISHED',
-        courseData: state.courseData,
-        syllabus: formattedSyllabus,
-        blocksByLesson: state.blocksByLesson,
-        blocks: state.blocksByLesson,
-      };
-
-      await instructorCourseApi.updateDraft(courseId, payload);
+      await persistDraft();
       await instructorCourseApi.publishCourse(courseId);
 
       addLocalPublishedId(String(courseId).trim());
@@ -465,6 +556,7 @@ export const useCourseStore = create<CourseState>((set, get) => ({
 
   updateBlockData: (lessonId, blockId, data) =>
     set((state) => {
+      if (!state.blocksByLesson[lessonId]) return state; // Bài học đã bị xóa hoặc đã mở khóa học khác
       const currentBlocks = state.blocksByLesson[lessonId] || [];
       return {
         blocksByLesson: {
@@ -487,3 +579,11 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       };
     }),
 }));
+
+// Tự động lưu sau khi giảng viên ngừng thao tác một lúc.
+useCourseStore.subscribe((state, previous) => {
+  if (!state.loadedCourseId || state.loadedCourseId !== previous.loadedCourseId || hasSameContent(state, previous)) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => { void useCourseStore.getState().flushChanges(); }, AUTOSAVE_DELAY);
+  useCourseStore.setState({ saveStatus: 'dirty' });
+});

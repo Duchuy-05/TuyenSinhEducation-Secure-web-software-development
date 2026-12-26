@@ -4,6 +4,7 @@ const Registration = require('../models/registration.model');
 const User = require('../models/user.model');
 const { getNextId } = require('./id.service');
 const { AppError } = require('../utils/app-error');
+const { findByOrderCode } = require('./payment.service');
 
 // Chỉ gọi sau khi SDK xác minh chữ ký; không dùng dữ liệu trình duyệt để xác nhận thanh toán.
 async function processVerifiedWebhook(event) {
@@ -64,6 +65,21 @@ async function handlePayOSWebhook(payload, payos) {
   return event;
 }
 
+// Học viên quay lại từ trang thanh toán: hỏi thẳng PayOS thay vì chỉ chờ webhook (webhook có thể chậm hoặc không tới được).
+// Kết quả lấy từ PayOS bằng khóa của server, không tin tham số trên trình duyệt.
+async function confirmOrder(orderCode, actor, { payos }) {
+  const payment = await findByOrderCode(orderCode, actor);
+  if (payment.status === 'paid') return payment;
+  let provider;
+  try { provider = await payos.paymentRequests.get(Number(orderCode)); }
+  catch { throw new AppError(503, 'Chưa kiểm tra được thanh toán, vui lòng thử lại sau'); }
+  const isPaid = provider?.status === 'PAID' && provider.orderCode === Number(orderCode) &&
+    provider.amount === payment.amount && provider.amountPaid === payment.amount;
+  if (!isPaid) return payment;
+  await processVerifiedWebhook({ orderCode: provider.orderCode, amount: provider.amount, code: '00', reference: provider.transactions?.[0]?.reference });
+  return findByOrderCode(orderCode, actor);
+}
+
 async function associateLegacyRegistration(paymentId, registrationId, actor, { payos }) {
   if (actor?.role !== 'admin') throw new AppError(403, 'Không có quyền đối soát');
   if (![paymentId, registrationId].every(id => Number.isSafeInteger(id) && id > 0)) throw new AppError(400, 'ID không hợp lệ');
@@ -93,4 +109,4 @@ async function associateLegacyRegistration(paymentId, registrationId, actor, { p
   } finally { await session.endSession(); }
 }
 
-module.exports = { handlePayOSWebhook, processVerifiedWebhook, associateLegacyRegistration };
+module.exports = { handlePayOSWebhook, confirmOrder, processVerifiedWebhook, associateLegacyRegistration };

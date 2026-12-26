@@ -1,5 +1,6 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
+import { homePathFor, normalizeRole } from '../utils/role.util';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
@@ -18,12 +19,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, children 
     
     // Check role if allowedRoles is provided
     if (allowedRoles && allowedRoles.length > 0) {
-      if (!allowedRoles.includes(user.role)) {
+      if (!allowedRoles.includes(normalizeRole(user.role) ?? '')) {
         // Redirect to their respective home page based on role
-        if (user.role === 'admin') return <Navigate to="/admin" replace />;
-        if (user.role === 'teacher') return <Navigate to="/instructor" replace />;
-        if (user.role === 'student') return <Navigate to="/my-courses" replace />;
-        return <Navigate to="/" replace />;
+        return <Navigate to={homePathFor(user.role)} replace />;
       }
     }
 

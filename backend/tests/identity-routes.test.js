@@ -46,10 +46,8 @@ test('identity endpoints validate IDs and profiles before calling services', asy
   }
 });
 
-test('identity deletion is blocked while related records remain in SQL', async () => {
+test('user deletion is blocked while related records remain in SQL', async () => {
   const { UserService } = require('../src/services/user.service');
-  const { TeacherService } = require('../src/services/teacher.service');
   const actor = { id: 1, role: 'admin' };
   await assert.rejects(UserService.deleteUser(2, actor), error => error.status === 409);
-  await assert.rejects(TeacherService.deleteTeacher(2, actor), error => error.status === 409);
 });

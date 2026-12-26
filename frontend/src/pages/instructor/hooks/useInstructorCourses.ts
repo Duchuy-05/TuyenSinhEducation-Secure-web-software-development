@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { instructorCourseApi, Course } from '../../../services/course.api';
-import { CourseDetails, useCourseStore } from '../course-builder/store/useCourseStore';
+import { useCourseStore } from '../course-builder/store/useCourseStore';
 
 export interface CourseListItem extends Omit<Partial<Course>, 'id'> {
   courseGroupId: string;
@@ -51,6 +51,8 @@ export const useInstructorCourses = () => {
   const fetchCourses = useCallback(async () => {
     setIsLoading(true);
     try {
+      // Vừa rời trang soạn khóa học: đợi lưu xong để danh sách hiện đúng bản mới nhất.
+      await useCourseStore.getState().flushChanges();
       const response: any = await instructorCourseApi.getLecturerCourses();
       const rawList: any[] = response?.data?.data || response?.data || (Array.isArray(response) ? response : []);
       const uniqueCoursesMap = new Map<string, CourseListItem>();
@@ -137,26 +139,6 @@ export const useInstructorCourses = () => {
         Swal.close();
 
         if (newCourseGroupId) {
-          const rawModules = responseData.courseData || responseData.syllabus || [];
-
-          useCourseStore.setState({
-            courseDetails: {
-              title: responseData.title || title.trim(),
-              shortDesc: responseData.shortDesc || '',
-              target: responseData.target || '',
-              category: responseData.category || '',
-              imageUrl: responseData.imageUrl || responseData.image || '',
-              format: responseData.format || 'online',
-              frequency: responseData.frequency || '',
-              lessonDuration: responseData.lessonDuration || '00:00',
-              price: Number(responseData.price) || 0,
-              status: 'DRAFT',
-            },
-            courseData: Array.isArray(rawModules) ? rawModules : [],
-            blocksByLesson: (responseData.blocksByLesson || responseData.blocks) as Record<string, any> || {},
-            activeLesson: null,
-          });
-
           navigate(`/instructor/course-builder/${newCourseGroupId}`);
         } else {
           Swal.fire('Lỗi', 'Không lấy được ID khóa học từ Server', 'error');
@@ -267,53 +249,43 @@ export const useInstructorCourses = () => {
     }
   };
 
-  // 🟢 CẬP NHẬT: Xử lý Edit mượt mà, đồng bộ dữ liệu vào Zustand Store trước khi chuyển trang
-  const handleEditCourse = async (courseGroupId: string) => {
+  // Xóa hẳn khóa học (mọi phiên bản)
+  const handleDeleteCourse = async (course: CourseListItem) => {
+    const targetId = getNormalizedId(course);
+    const confirm = await Swal.fire({
+      title: 'Xóa khóa học?',
+      text: `"${course.title}" và toàn bộ nội dung bài học sẽ bị xóa vĩnh viễn, không thể khôi phục.${course.isPublished ? ' Học viên cũng sẽ không còn thấy khóa học này.' : ''}`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#94a3b8',
+      confirmButtonText: 'Xóa khóa học',
+      cancelButtonText: 'Hủy',
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'Đang xóa khóa học...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      await instructorCourseApi.deleteCourse(targetId);
+      updateLocalStoragePublished(targetId, false);
+      // Bỏ nội dung còn giữ trong trang soạn để không tự động lưu vào khóa học đã xóa.
+      if (useCourseStore.getState().loadedCourseId === targetId) useCourseStore.getState().resetStore();
+      await fetchCourses();
+      Swal.fire('Thành công!', 'Khóa học đã được xóa.', 'success');
+    } catch (error: any) {
+      console.error('Lỗi khi xóa khóa học:', error);
+      Swal.fire('Không thể xóa', error?.response?.data?.message || 'Vui lòng thử lại sau.', 'error');
+    }
+  };
+
+  // Trang soạn khóa học tự tải dữ liệu. Không ghi vào store ở đây, vì store có thể còn thuộc về khóa học mở trước đó.
+  const handleEditCourse = (courseGroupId: string) => {
     const targetId = getNormalizedId(courseGroupId);
     if (!targetId) {
       Swal.fire('Lỗi', 'ID khóa học không hợp lệ', 'error');
       return;
     }
-
-    Swal.fire({ title: 'Đang tải thông tin khóa học...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-
-    try {
-      // Tải thông tin chi tiết bản nháp từ Backend
-      const courseData: any = await instructorCourseApi.getDraft(targetId);
-      Swal.close();
-
-      if (courseData) {
-        const rawModules = courseData.courseData || courseData.syllabus || courseData.chapters || [];
-
-        // Set lại dữ liệu chuẩn vào Zustand Store
-        useCourseStore.setState({
-          courseDetails: {
-            title: courseData.title || '',
-            shortDesc: courseData.shortDesc || courseData.description || '',
-            target: courseData.target || '',
-            category: courseData.category || '',
-            imageUrl: courseData.imageUrl || courseData.image || '', // Đảm bảo lấy cả imageUrl lẫn image
-            format: courseData.format || 'online',
-            frequency: courseData.frequency || '',
-            lessonDuration: courseData.lessonDuration || '00:00',
-            price: Number(courseData.price) || 0,
-            discountPrice: courseData.discountPrice ? Number(courseData.discountPrice) : null,
-            status: courseData.status || 'DRAFT',
-          } as CourseDetails,
-          courseData: Array.isArray(rawModules) ? rawModules : [],
-          blocksByLesson: (courseData.blocksByLesson || courseData.blocks) as Record<string, any> || {},
-          activeLesson: null,
-        });
-
-        // Chuyển hướng sang trang Course Builder
-        navigate(`/instructor/course-builder/${targetId}`);
-      }
-    } catch (error) {
-      Swal.close();
-      console.error('Lỗi khi tải chi tiết khóa học để sửa:', error);
-      // Nếu không lấy được draft, vẫn cho phép chuyển trang để component con tự fetch
-      navigate(`/instructor/course-builder/${targetId}`);
-    }
+    navigate(`/instructor/course-builder/${targetId}`);
   };
 
   return {
@@ -324,5 +296,6 @@ export const useInstructorCourses = () => {
     handlePublish,
     handleUnpublish,
     handleEditCourse,
+    handleDeleteCourse,
   };
 };

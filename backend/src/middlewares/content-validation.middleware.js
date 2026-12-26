@@ -1,5 +1,5 @@
 const { parsePositiveInteger, parsePagination } = require('../security/inputValidation');
-const { validatePost, validateAnnouncement } = require('../validators/content.validator');
+const { validatePost } = require('../validators/content.validator');
 const { AppError } = require('../utils/app-error');
 
 function setValidated(req, field, value) {
@@ -31,19 +31,9 @@ function validatePostBody(creating) {
     } catch (error) { next(error); }
   };
 }
-function validateAnnouncementBody(creating) {
-  return (req, res, next) => {
-    try { setValidated(req, 'body', validateAnnouncement(req.body, { creating })); next(); }
-    catch (error) { next(error); }
-  };
-}
-function validateClassQuery(req, res, next) {
-  try { setValidated(req, 'classId', parsePositiveInteger(req.query.classId, 'classId')); next(); }
-  catch (error) { next(error); }
-}
 function validatePagination(req, res, next) {
   try { setValidated(req, 'pagination', parsePagination(req.query.page, req.query.limit)); next(); }
   catch (error) { next(error); }
 }
 
-module.exports = { validateId, validatePostIdentifier, validatePostBody, validateAnnouncementBody, validateClassQuery, validatePagination };
+module.exports = { validateId, validatePostIdentifier, validatePostBody, validatePagination };

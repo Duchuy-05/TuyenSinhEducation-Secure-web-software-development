@@ -1,5 +1,7 @@
 # DUC HUY EDUCATION — Website bán khóa học & tuyển sinh
 
+🔗 **Website:** <https://tuyen-sinh-education-secure-web-sof.vercel.app>
+
 Website cho trung tâm đào tạo: giới thiệu và **bán khóa học online**, nhận **đăng ký tuyển sinh**, và quản lý lớp học cho 3 vai trò **Học viên – Giảng viên – Quản trị viên**.
 
 Kiến trúc tách đôi: **Frontend** (React SPA) gọi **Backend** (REST API `/api/...`), dữ liệu lưu ở **MongoDB**.
@@ -8,8 +10,8 @@ Kiến trúc tách đôi: **Frontend** (React SPA) gọi **Backend** (REST API `
 
 - **Trang chủ tuyển sinh**: giới thiệu trung tâm, danh sách khóa học nổi bật, đội ngũ giảng viên, liên hệ nhanh, bài viết/tin tức.
 - **Bán khóa học**: xem danh mục và chi tiết khóa học, đăng ký tư vấn, tạo đơn hàng và thanh toán qua **PayOS** (webhook xác nhận thanh toán).
-- **Học viên**: khóa học đã mua, lớp học, lịch học, thông báo, liên hệ giảng viên, lịch sử đơn hàng.
-- **Giảng viên**: tạo khóa học bằng trình soạn kéo-thả (nháp → xuất bản), mở lớp, quản lý học viên, gửi thông báo.
+- **Học viên**: khóa học đã mua, lớp học, liên hệ giảng viên, lịch sử đơn hàng.
+- **Giảng viên**: tạo khóa học bằng trình soạn kéo-thả (nháp → xuất bản), mở lớp, quản lý học viên.
 - **Quản trị viên**: quản lý khóa học, giảng viên, đăng ký tuyển sinh, bài viết, lớp học.
 - **Tài khoản**: đăng ký/đăng nhập, xác minh email bằng OTP, đăng nhập Google, JWT qua cookie.
 

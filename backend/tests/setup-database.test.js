@@ -43,10 +43,10 @@ test('database setup refuses invalid IDs and order codes without writing', async
   assert.equal(counters.values.size, 0);
 });
 
-test('every model with a numeric id has a counter and all 12 collections are covered', () => {
+test('every model with a numeric id has a counter and all 11 collections are covered', () => {
   const names = loadModels().map(model => model.collection.collectionName).sort();
-  assert.equal(names.length, 12);
-  assert.deepEqual(names.filter(name => name !== 'counters'), [...COUNTED_COLLECTIONS].sort());
+  assert.equal(names.length, 11);
+  assert.deepEqual(names.filter(name => !['counters', 'course_progress'].includes(name)), [...COUNTED_COLLECTIONS].sort());
 });
 
 test('database setup dry-run does not create collections or indexes', async () => {
