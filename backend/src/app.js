@@ -19,7 +19,6 @@ const teacherRouter = require("./routers/teacher.router");
 const learningRouter = require("./routers/learning.router");
 const registrationRouter = require("./routers/registration.router");
 const postRouter = require("./routers/post.router");
-const announcementRouter = require("./routers/announcement.router");
 const uploadRouter = require("./routers/upload.router");
 const paymentRouter = require("./routers/payment.router");
 const dashboardRouter = require("./routers/dashboard.router");
@@ -90,7 +89,6 @@ app.set("view engine", "ejs");
 // ===== 4. Routes =====
 app.use("/api/auth", authRouter);
 app.use("/api", learningRouter);
-app.use("/api", announcementRouter);
 app.use("/api", postRouter);
 app.use("/api", userRouter);
 app.use("/api", teacherRouter);

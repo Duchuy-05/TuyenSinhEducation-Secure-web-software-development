@@ -1,6 +1,7 @@
 // Router học tập (khóa học, lớp học, ghi danh, lịch học, giáo trình) dùng MongoDB.
 const { Router } = require('express');
 const course = require('../controllers/course.controller');
+const myCourse = require('../controllers/my-course.controller');
 const syllabus = require('../controllers/course-syllabus.controller');
 const classes = require('../controllers/class.controller');
 const enrollment = require('../controllers/class-enrollment.controller');
@@ -62,6 +63,10 @@ router.post('/courses', verifyToken, isAdmin, uploadCourseImage.single('image'),
 router.put('/courses/:id', verifyToken, isAdmin, uploadCourseImage.single('image'), handleUploadError, body(validators.validateAdminCourseUpdate), course.update);
 router.delete('/courses/:id', verifyToken, isAdmin, course.remove);
 router.get('/admin/courses', verifyToken, isAdmin, pagination, course.getAdminPage);
+
+router.get('/my-courses', verifyToken, myCourse.getAll);
+router.get('/my-courses/:id', verifyToken, myCourse.getContent);
+router.post('/my-courses/:id/quiz-answers', verifyToken, body(validators.validateQuizAnswer), myCourse.checkQuiz);
 
 router.get('/classes', classes.getAll);
 router.get('/classes/:id', classes.getOne);

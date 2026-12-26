@@ -5,13 +5,13 @@ const LearningClass = require('../models/class.model');
 const Registration = require('../models/registration.model');
 const Payment = require('../models/payment.model');
 const mongoose = require('mongoose');
-const sanitizeHtml = require('sanitize-html');
 const { randomUUID } = require('node:crypto');
 const ids = require('./id.service');
 const { AppError } = require('../utils/app-error');
 const { serialize } = require('../serializers');
 const { getPayOS: createPayOS } = require('../config/payos.config');
 const { cancelPendingPayment } = require('./payment-cancel.service');
+const { assertPublishable } = require('./course-content.service');
 const { findPublishedVersion, getVersionIds } = require('./course-version.service');
 const { serializeCourse } = require('../serializers/learning.serializer');
 const { parsePagination } = require('../security/inputValidation');
@@ -148,13 +148,6 @@ async function updateDraft(courseGroupId, data, actor) {
   return saved;
 }
 
-function sanitizeJson(value) {
-  if (typeof value === 'string') return sanitizeHtml(value);
-  if (Array.isArray(value)) return value.map(sanitizeJson);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeJson(item)]));
-  return value;
-}
-
 async function publishDraft(courseGroupId, actor) {
   const teacherId = await teacherForDraft(actor);
   const session = await mongoose.startSession();
@@ -163,6 +156,7 @@ async function publishDraft(courseGroupId, actor) {
     await session.withTransaction(async () => {
       const draft = await Course.findOne({ courseGroupId, teacherId, status: 'draft' }).sort({ createdAt: -1, id: -1 }).session(session);
       if (!draft) throw new AppError(404, 'Không tìm thấy bản nháp');
+      assertPublishable(draft);
       // Lưu trữ mọi phiên bản khác, kể cả bản nháp cũ còn sót, để bản cũ không bị mở hoặc đăng lại nhầm.
       await Course.updateMany(
         { courseGroupId, teacherId, status: { $in: ['draft', 'published'] }, id: { $ne: draft.id } },
@@ -171,21 +165,19 @@ async function publishDraft(courseGroupId, actor) {
       );
       draft.status = 'published';
       published = await draft.save({ session });
-      if (Array.isArray(draft.courseData) && draft.courseData.length) {
-        await Syllabus.deleteMany({ courseId: draft.id }, { session });
-        const items = [];
-        for (const [index, unit] of draft.courseData.entries()) {
-          if (!unit || typeof unit !== 'object' || Array.isArray(unit)) throw new AppError(400, 'Chương học không hợp lệ');
-          items.push({
-            id: await ids.getNextId('course_syllabuses', { session }),
-            courseId: draft.id,
-            orderIndex: index + 1,
-            title: sanitizeHtml(typeof unit.title === 'string' && unit.title ? unit.title : `Chương ${index + 1}`),
-            description: JSON.stringify(sanitizeJson(unit.items || unit.lessons || [])),
-          });
-        }
-        await Syllabus.insertMany(items, { session });
+      await Syllabus.deleteMany({ courseId: draft.id }, { session });
+      const items = [];
+      // Tên chương, bài học là văn bản thường (React tự escape khi hiển thị): lưu nguyên để "C & C++" không thành "C &amp; C++".
+      for (const [index, unit] of draft.courseData.entries()) {
+        items.push({
+          id: await ids.getNextId('course_syllabuses', { session }),
+          courseId: draft.id,
+          orderIndex: index + 1,
+          title: typeof unit.title === 'string' && unit.title ? unit.title : `Chương ${index + 1}`,
+          description: JSON.stringify(unit.items || unit.lessons || []),
+        });
       }
+      await Syllabus.insertMany(items, { session });
     });
   } finally { await session.endSession(); }
   return published;

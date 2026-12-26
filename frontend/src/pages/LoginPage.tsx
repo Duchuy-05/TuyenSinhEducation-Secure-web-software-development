@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
+import { homePathFor } from '../utils/role.util';
 import { apiClient } from '../services/apiClient';
 
 const LoginPage = () => {
@@ -19,10 +20,7 @@ const LoginPage = () => {
     if (userStr) {
       try {
         const user = JSON.parse(userStr);
-        if (user.role === 'admin') navigate('/admin');
-        else if (user.role === 'teacher') navigate('/instructor');
-        else if (user.role === 'student') navigate('/my-courses');
-        else navigate('/');
+        navigate(homePathFor(user.role));
       } catch {
         navigate('/');
       }
@@ -51,12 +49,7 @@ const LoginPage = () => {
       }
       localStorage.setItem('user', JSON.stringify(user));
       alert(response.data.message || 'Đăng nhập thành công!');
-      const userRole = user?.role;
-
-      if (userRole === 'admin') navigate('/admin');
-      else if (userRole === 'teacher') navigate('/instructor');
-      else if (userRole === 'student') navigate('/my-courses');
-      else navigate('/');
+      navigate(homePathFor(user.role));
     } catch (error: any) {
       setErrorMessage(error.response?.data?.message || 'Lỗi kết nối server. Vui lòng thử lại sau.');
     } finally {
@@ -79,11 +72,7 @@ const LoginPage = () => {
       }
       localStorage.setItem('user', JSON.stringify(user));
       alert(response.data.message || 'Đăng nhập thành công!');
-      const userRole = user?.role;
-      if (userRole === 'admin') navigate('/admin');
-      else if (userRole === 'teacher') navigate('/instructor');
-      else if (userRole === 'student') navigate('/my-courses');
-      else navigate('/');
+      navigate(homePathFor(user.role));
     } catch (error: any) {
       setErrorMessage(error.response?.data?.message || 'Lỗi đăng nhập Google. Vui lòng thử lại sau.');
     } finally {

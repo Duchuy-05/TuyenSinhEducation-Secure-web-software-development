@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import Swal from 'sweetalert2';
 import { uploadApi } from '../../../../../services/upload.api';
+import { getYouTubeEmbedUrl } from '../../../../../utils/video.util';
 import { useCourseStore } from '../../store/useCourseStore';
 
 interface BlockComponentProps {
@@ -60,13 +61,6 @@ const TextBlock = ({ data, onChange }: BlockComponentProps) => (
    ========================================================================== */
 const VideoBlock = ({ data, onChange }: BlockComponentProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const getYouTubeEmbedUrl = (url: string) => {
-    if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
-    const match = url.match(regExp);
-    return match && match[2].length === 11 ? `https://www.youtube.com/embed/${match[2]}` : null;
-  };
 
   const embedUrl = getYouTubeEmbedUrl(data?.url || '');
 
@@ -294,6 +288,20 @@ export default function BlockRenderer({ block, onUpdateBlock, onDeleteBlock }: B
     );
   }
 
+  const handleDelete = async () => {
+    const { isConfirmed } = await Swal.fire({
+      title: 'Xóa khối này?',
+      text: `Khối "${meta.label}" và nội dung bên trong sẽ bị xóa.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Xóa',
+      cancelButtonText: 'Hủy',
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#94a3b8',
+    });
+    if (isConfirmed) onDeleteBlock();
+  };
+
   return (
     <div className="relative p-4 pt-8 mb-4 transition-all bg-white border border-slate-200 shadow-sm rounded-xl hover:shadow-md hover:border-orange-300 group">
       {/* Badge phân loại Block */}
@@ -303,12 +311,13 @@ export default function BlockRenderer({ block, onUpdateBlock, onDeleteBlock }: B
       </div>
 
       {/* Nút Xóa Block */}
-      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute top-2 right-2">
         <button
           type="button"
-          onClick={onDeleteBlock}
+          onClick={handleDelete}
           className="text-slate-400 hover:text-red-500 cursor-pointer transition-colors p-1 rounded-lg hover:bg-red-50"
           title="Xóa khối này"
+          aria-label="Xóa khối này"
         >
           🗑️
         </button>

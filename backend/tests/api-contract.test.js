@@ -59,7 +59,7 @@ test('mounted routers preserve endpoints and authentication boundaries', async (
     const cases = [
       ['POST', '/api/auth/register', 204], ['GET', '/api/classes', 204],
       ['GET', '/api/schedules', 401], ['GET', '/api/class-enrollments/myclasses', 401],
-      ['GET', '/api/announcements', 401], ['GET', '/api/posts/published', 204],
+      ['GET', '/api/posts/published', 204],
       ['GET', '/api/users', 401], ['GET', '/api/teachers', 204],
       ['GET', '/api/courses/lecturer', 401], ['GET', '/api/syllabi', 204],
       ['GET', '/api/registrations', 401], ['POST', '/api/payments/payos-webhook', 204],
@@ -135,7 +135,7 @@ test('startup fails for each missing required environment key', () => {
 test('application mounts routers in the original prefix and order', () => {
   // The learning router (classes, enrollments, schedules, courses, syllabi) replaces the former SQL class,
   // schedule, classenrollment, course and syllabus routers at the same position under /api.
-  const names = ['auth', 'learning', 'announcement', 'post', 'user', 'teacher', 'registration', 'payment', 'dashboard', 'upload'];
+  const names = ['auth', 'learning', 'post', 'user', 'teacher', 'registration', 'payment', 'dashboard', 'upload'];
   const routers = names.map(name => (name === 'learning'
     ? require('../src/routers/learning.router')
     : require(`../src/routers/${name}.router.js`)));
@@ -150,14 +150,6 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
   const fs = require('node:fs');
   const path = require('node:path');
   const expected = {
-  "announcement.router.js": [
-    "GET /announcements/my",
-    "GET /announcements",
-    "GET /announcements/:id",
-    "POST /announcements",
-    "PUT /announcements/:id",
-    "DELETE /announcements/:id"
-  ],
   "auth.router.js": [
     "POST /register",
     "POST /login",
@@ -172,7 +164,8 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
   "payment.router.js": [
     "POST /payments/payos-webhook",
     "POST /payments/courses/:courseId/create-link",
-    "GET /payments/orders/:orderCode"
+    "GET /payments/orders/:orderCode",
+    "POST /payments/orders/:orderCode/confirm"
   ],
   "post.router.js": [
     "GET /posts",
@@ -213,9 +206,6 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
   ]
 };
   const parameters = {
-  "announcement.router.js": [
-    "id"
-  ],
   "auth.router.js": [],
   "dashboard.router.js": [],
   "payment.router.js": [
@@ -249,36 +239,6 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
 
 test('all registered routes enforce their declared authentication and roles', async () => {
   const cases = [
-  [
-    "GET",
-    "/api/announcements/my",
-    "auth"
-  ],
-  [
-    "GET",
-    "/api/announcements",
-    "auth"
-  ],
-  [
-    "GET",
-    "/api/announcements/1",
-    "auth"
-  ],
-  [
-    "POST",
-    "/api/announcements",
-    "staff"
-  ],
-  [
-    "PUT",
-    "/api/announcements/1",
-    "staff"
-  ],
-  [
-    "DELETE",
-    "/api/announcements/1",
-    "staff"
-  ],
   [
     "POST",
     "/api/auth/register",
@@ -413,6 +373,26 @@ test('all registered routes enforce their declared authentication and roles', as
     "GET",
     "/api/admin/dashboard/stats",
     "admin"
+  ],
+  [
+    "POST",
+    "/api/payments/orders/1/confirm",
+    "auth"
+  ],
+  [
+    "GET",
+    "/api/my-courses",
+    "auth"
+  ],
+  [
+    "GET",
+    "/api/my-courses/1",
+    "auth"
+  ],
+  [
+    "POST",
+    "/api/my-courses/1/quiz-answers",
+    "auth"
   ],
   [
     "GET",
@@ -707,11 +687,6 @@ test('all registered routes enforce their declared authentication and roles', as
 
 test('each registered numeric parameter rejects noncanonical IDs', async () => {
   const cases = [
-  [
-    "GET",
-    "/api/announcements/:id",
-    "id"
-  ],
   [
     "GET",
     "/api/classes/:id",

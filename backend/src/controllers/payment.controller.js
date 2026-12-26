@@ -41,10 +41,18 @@ async function getOrder(req, res) {
   );
 }
 
+// Kiểm tra lại đơn với PayOS và ghi nhận nếu đã trả đủ tiền.
+async function confirmOrder(req, res) {
+  const order = await webhook.confirmOrder(req.params.orderCode, getActor(req), { payos: getPayOS() });
+  return res.status(200).json(
+    successHandler(200, 'Kiểm tra thanh toán thành công', serializePayment(order)),
+  );
+}
+
 // Webhook từ PayOS. Định dạng phản hồi { error, message, data } là bắt buộc theo PayOS.
 async function handleWebhook(req, res) {
   await webhook.handlePayOSWebhook(req.body, getPayOS());
   return res.status(200).json({ error: 0, message: 'ok', data: null });
 }
 
-module.exports = { createLink, getOrder, handleWebhook };
+module.exports = { createLink, getOrder, confirmOrder, handleWebhook };

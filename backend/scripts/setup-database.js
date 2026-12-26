@@ -7,7 +7,7 @@ const mongoose = require('mongoose');
 // Collection có trường `id` số và bộ đếm cùng tên (xem getNextId trong src/services/id.service.js).
 const COUNTED_COLLECTIONS = [
   'users', 'teachers', 'courses', 'course_syllabuses', 'classes', 'class_enrollments',
-  'schedules', 'announcements', 'posts', 'payments', 'registrations',
+  'schedules', 'posts', 'payments', 'registrations',
 ];
 const ORDER_CODE_COUNTER = 'payment_order_codes';
 

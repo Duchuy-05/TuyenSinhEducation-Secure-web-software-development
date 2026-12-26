@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-    Search, Bell, Heart, ShoppingCart, Menu, X,
-    LayoutDashboard, BookOpen, MonitorPlay, Users,
+    Search, Heart, ShoppingCart, Menu, X,
+    LayoutDashboard, BookOpen, Users,
     Award, Clock, Settings, LogOut, MessageSquare, CalendarDays
 } from 'lucide-react';
 import { authApi } from '../services/api';
@@ -48,9 +48,8 @@ const StudentLayout: React.FC = () => {
 
     const navItems = [
         { name: 'Tổng quan', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
-        { name: 'Lớp học', path: '/classes', icon: <MonitorPlay size={20} /> },
+        { name: 'Khóa học của tôi', path: '/my-courses', icon: <BookOpen size={20} /> },
         { name: 'Lịch học', path: '/schedule', icon: <CalendarDays size={20} /> },
-        { name: 'Thông báo', path: '/announcements', icon: <Bell size={20} /> },
         // { name: 'Hội viên', path: '/membership', icon: <Users size={20} /> },
         // { name: 'Chứng nhận', path: '/certificates', icon: <Award size={20} /> },
         // { name: 'Hỏi đáp giáo viên', path: '/ask-teacher', icon: <MessageSquare size={20} /> },
@@ -166,10 +165,6 @@ const StudentLayout: React.FC = () => {
                         </nav>
 
                         <div className="flex items-center gap-1 sm:gap-2 border-r border-[#E5E7EB] pr-2 sm:pr-4">
-                            <button className="p-2 text-gray-500 hover:text-[#E5664B] hover:bg-orange-50 rounded-full transition-colors relative">
-                                <Bell size={20} />
-                                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#E5664B] rounded-full border border-white"></span>
-                            </button>
                             <button className="p-2 text-gray-500 hover:text-[#E5664B] hover:bg-orange-50 rounded-full transition-colors hidden sm:block">
                                 <Heart size={20} />
                             </button>

@@ -59,7 +59,7 @@ export const CourseImageUploader: React.FC<CourseImageUploaderProps> = ({
                 />
             </button>
 
-            <p className="text-xs text-slate-400 mt-1.5">Ảnh JPG, JPEG, PNG hoặc WEBP. Tối đa 5MB.</p>
+            <p className="text-xs text-slate-400 mt-1.5">Ảnh JPG, JPEG, PNG hoặc WEBP. Tối đa 2MB.</p>
         </div>
     );
 };

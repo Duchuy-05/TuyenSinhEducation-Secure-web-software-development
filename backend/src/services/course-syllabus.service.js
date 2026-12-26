@@ -16,6 +16,12 @@ async function requireCourse(courseId, actor) {
   return course;
 }
 
+// Tên chương là văn bản thường: bỏ thẻ HTML nhưng giữ nguyên ký tự &, <, > (ví dụ "C & C++").
+function plainTitle(value) {
+  if (typeof value !== 'string') return value;
+  return sanitizeHtml(value).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+}
+
 function sanitizeDescription(value) {
   if (value == null) return value;
   if (typeof value === 'string') return sanitizeHtml(value);
@@ -34,14 +40,14 @@ function sanitizeJson(value) {
 async function create(data, actor) {
   await requireCourse(data.courseId, actor);
   const id = await ids.getNextId('course_syllabuses');
-  return Syllabus.create({ id, courseId: data.courseId, orderIndex: data.orderIndex, title: typeof data.title === 'string' ? sanitizeHtml(data.title).trim() : data.title, description: sanitizeDescription(data.description) });
+  return Syllabus.create({ id, courseId: data.courseId, orderIndex: data.orderIndex, title: plainTitle(data.title), description: sanitizeDescription(data.description) });
 }
 
 async function update(id, data, actor) {
   const syllabus = await Syllabus.findOne({ id });
   if (!syllabus) throw new AppError(404, 'Không tìm thấy giáo trình');
   await requireCourse(syllabus.courseId, actor);
-  if (data.title !== undefined) syllabus.title = typeof data.title === 'string' ? sanitizeHtml(data.title).trim() : data.title;
+  if (data.title !== undefined) syllabus.title = plainTitle(data.title);
   if (data.orderIndex !== undefined) syllabus.orderIndex = data.orderIndex;
   if (data.description !== undefined) syllabus.description = sanitizeDescription(data.description);
   return syllabus.save();
@@ -71,7 +77,7 @@ async function writeBulk(courseId, items, actor, replace) {
         records.push({
           id: await ids.getNextId('course_syllabuses', { session }), courseId,
           orderIndex: item.orderIndex === undefined ? index + 1 : item.orderIndex,
-          title: typeof item.title === 'string' ? sanitizeHtml(item.title).trim() : item.title,
+          title: plainTitle(item.title),
           description: sanitizeDescription(item.description),
         });
       }

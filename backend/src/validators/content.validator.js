@@ -19,20 +19,4 @@ function validatePost(input, { creating = false } = {}) {
   return result;
 }
 
-function validateAnnouncement(input, { creating = false } = {}) {
-  const result = validateFields(input, { title: 255, content: 500000, type: 20 });
-  if ((creating || result.title !== undefined) && !result.title) throw new AppError(400, 'Tiêu đề không hợp lệ');
-  if (creating && !result.content) throw new AppError(400, 'Nội dung không hợp lệ');
-  if (result.type !== undefined && !['general', 'urgent', 'homework'].includes(result.type)) throw new AppError(400, 'Loại thông báo không hợp lệ');
-  if (creating) {
-    if (!Number.isSafeInteger(input.classId) || input.classId <= 0) throw new AppError(400, 'Mã lớp không hợp lệ');
-    result.classId = input.classId;
-  }
-  if (input.isPinned !== undefined) {
-    if (typeof input.isPinned !== 'boolean') throw new AppError(400, 'Trạng thái ghim không hợp lệ');
-    result.isPinned = input.isPinned;
-  }
-  return result;
-}
-
-module.exports = { validatePost, validateAnnouncement };
+module.exports = { validatePost };

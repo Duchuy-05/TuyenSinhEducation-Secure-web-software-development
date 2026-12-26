@@ -5,7 +5,7 @@ function serializeTeacher(teacher, serializeRelations = value => value) {
   if (teacher == null) return null;
   const result = serialize(teacher, fields);
   if (teacher.user !== undefined) result.user = serializeUser(teacher.user, serializeRelations);
-  for (const relation of ['courses', 'classes', 'announcements']) {
+  for (const relation of ['courses', 'classes']) {
     if (teacher[relation] !== undefined) result[relation] = serializeRelations(teacher[relation]);
   }
   return result;

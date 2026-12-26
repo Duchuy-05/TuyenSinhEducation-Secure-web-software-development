@@ -11,6 +11,8 @@ function verifyToken(req, res, next) {
   }
   try {
     req.user = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+    // Tài khoản tạo từ hệ thống cũ có role "user", tương đương học viên.
+    if (req.user.role === 'user') req.user.role = 'student';
     return next();
   } catch (error) {
     if (error.name === 'TokenExpiredError') {

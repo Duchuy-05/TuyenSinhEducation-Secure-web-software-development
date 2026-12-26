@@ -35,11 +35,11 @@ test('course versions share one public link and one payment, and deletion cancel
   const { createCoursePaymentLink } = require('../src/services/payment.service');
   const base = Date.now();
   const teacher = { id: base + 1, role: 'teacher' };
-  const counters = ['courses', 'payments', 'payment_order_codes'];
+  const counters = ['courses', 'course_syllabuses', 'payments', 'payment_order_codes'];
   const payos = fakePayOS();
   const options = { getPayOS: () => payos };
   const pay = (user, course) => createCoursePaymentLink(user, course, { payos, frontendUrl: 'https://test.invalid' });
-  const publish = async (group, data) => { await courses.updateDraft(group, data, teacher); return (await courses.publishDraft(group, teacher)).id; };
+  const publish = async (group, data) => { await courses.updateDraft(group, { courseData: [{ title: 'Unit', items: [{ id: 'l', title: 'Lesson' }] }], blocks: { l: [{ id: 'b', type: 'text', data: { content: 'x' } }] }, ...data }, teacher); return (await courses.publishDraft(group, teacher)).id; };
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 });
   try {
     await Payment.init();
@@ -87,6 +87,7 @@ test('course versions share one public link and one payment, and deletion cancel
     assert.equal((await Payment.findOne({ id: open.id })).status, 'cancelled');
     assert.equal(await Course.countDocuments({ courseGroupId: second }), 0);
   } finally {
+    await require('../src/models/course-syllabus.model').deleteMany({ courseId: { $gte: base } });
     await Course.deleteMany({ teacherId: base });
     await Payment.deleteMany({ userId: { $in: [base + 10, base + 11] } });
     await User.deleteMany({ id: { $in: [base + 10, base + 11] } });

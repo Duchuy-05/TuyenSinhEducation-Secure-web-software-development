@@ -2,16 +2,17 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, MonitorPlay, CheckCircle, Award, Clock, PlayCircle } from 'lucide-react';
 import { mockStudentData } from '../../data/mockStudentData';
+import { useMyCourses } from './useMyCourses';
 
 const StudentDashboard: React.FC = () => {
     // Lấy user thực tế từ localStorage (nếu có), fallback bằng mock data
     const storedUser = localStorage.getItem('user');
     const realUser = storedUser ? JSON.parse(storedUser) : mockStudentData.user;
     
-    const { statistics, courses } = mockStudentData;
+    const { statistics } = mockStudentData;
+    const { courses } = useMyCourses();
 
-    // Lọc các khóa học đang học dở
-    const inProgressCourses = courses.filter(course => course.status === 'Đang học');
+    const recentCourses = courses.slice(0, 4);
 
     return (
         <div className="p-6 lg:p-8 w-full max-w-7xl mx-auto space-y-8">
@@ -83,7 +84,7 @@ const StudentDashboard: React.FC = () => {
             </div>
 
             {/* Khối Tiếp tục học (Continue Learning) */}
-            {inProgressCourses.length > 0 && (
+            {recentCourses.length > 0 && (
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
                         <h2 className="text-xl font-bold text-gray-800">Tiếp tục học</h2>
@@ -93,13 +94,13 @@ const StudentDashboard: React.FC = () => {
                     </div>
                     
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {inProgressCourses.map(course => (
+                        {recentCourses.map(course => (
                             <Link to={`/my-courses/${course.id}`} key={course.id} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col sm:flex-row gap-5 hover:shadow-md transition-all group">
                                 
                                 {/* Thumbnail */}
                                 <div className="relative w-full sm:w-40 h-28 flex-shrink-0 rounded-xl overflow-hidden">
                                     <img 
-                                        src={course.thumbnail} 
+                                        src={course.imageUrl || undefined} 
                                         alt={course.title} 
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                     />
@@ -119,19 +120,7 @@ const StudentDashboard: React.FC = () => {
                                         </h3>
                                     </div>
 
-                                    <div className="mt-4 sm:mt-0">
-                                        <div className="flex justify-between items-center text-sm mb-1.5">
-                                            <span className="text-gray-500 font-medium">Tiến độ</span>
-                                            <span className="text-gray-800 font-bold">{course.progress}%</span>
-                                        </div>
-                                        {/* Progress Bar */}
-                                        <div className="w-full bg-gray-100 rounded-full h-2">
-                                            <div 
-                                                className="bg-[#E5664B] h-2 rounded-full transition-all duration-1000" 
-                                                style={{ width: `${course.progress}%` }}
-                                            ></div>
-                                        </div>
-                                    </div>
+                                    <p className="mt-3 text-sm text-gray-500">{course.lessonCount} bài học</p>
                                 </div>
 
                             </Link>

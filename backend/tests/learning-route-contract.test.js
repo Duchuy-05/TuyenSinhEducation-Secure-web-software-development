@@ -20,7 +20,10 @@ const routes = {
     "POST /courses",
     "PUT /courses/:id",
     "DELETE /courses/:id",
-    "GET /admin/courses"
+    "GET /admin/courses",
+    "GET /my-courses",
+    "GET /my-courses/:id",
+    "POST /my-courses/:id/quiz-answers"
   ],
   "class": [
     "GET /classes",
@@ -54,21 +57,13 @@ const routes = {
     "POST /class-enrollments/bulk",
     "PUT /class-enrollments/:id",
     "DELETE /class-enrollments/:id"
-  ],
-  "announcement": [
-    "GET /announcements/my",
-    "GET /announcements",
-    "GET /announcements/:id",
-    "POST /announcements",
-    "PUT /announcements/:id",
-    "DELETE /announcements/:id"
   ]
 };
 const routerPath = name => path.join(__dirname, '../src/routers', name + '.router.js');
 function loadRouter(name) {
   const original = Module._load;
   Module._load = function(request, parent, ...rest) {
-    if (/controllers\/(CourseController|ClassController|CourseSyllabusController|ScheduleController|ClassEnrollmentController|AnnouncementController)$/.test(request)) {
+    if (/controllers\/(CourseController|ClassController|CourseSyllabusController|ScheduleController|ClassEnrollmentController)$/.test(request)) {
       const handler = () => { throw new Error('controller boundary reached'); };
       return new Proxy({}, { get: () => new Proxy({}, { get: () => handler }) });
     }
@@ -95,7 +90,5 @@ test('learning routers retain TypeScript route methods, paths, and order', () =>
   assert.ok(fs.existsSync(learningRouterPath), 'staging learning router must exist');
   const actual = loadLearningRouter().stack.filter(layer => layer.route).map(({route}) => Object.keys(route.methods)[0].toUpperCase() + ' ' + route.path);
   assert.deepEqual(actual, learningRoutes);
-  const announcement = loadRouter('announcement').stack.filter(layer => layer.route).map(({route}) => Object.keys(route.methods)[0].toUpperCase() + ' ' + route.path);
-  assert.deepEqual(announcement, routes.announcement);
 });
 

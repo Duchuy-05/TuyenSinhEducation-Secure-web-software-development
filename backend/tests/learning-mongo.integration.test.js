@@ -51,7 +51,7 @@ test('publishing rolls back archived versions when syllabus persistence fails', 
   await mongoose.connect(process.env.LEARNING_MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
   try {
     await Teacher.create({ id: base, userId: base + 1, fullName: 'Teacher' });
-    await Course.create([{ id: base + 2, teacherId: base, courseGroupId: group, title: 'Old', status: 'published' }, { id: base + 3, teacherId: base, courseGroupId: group, title: 'Draft', status: 'draft', courseData: [{ title: 'Unit', items: [] }] }]);
+    await Course.create([{ id: base + 2, teacherId: base, courseGroupId: group, title: 'Old', status: 'published' }, { id: base + 3, teacherId: base, courseGroupId: group, title: 'Draft', status: 'draft', courseData: [{ title: 'Unit', items: [{ id: 'l', title: 'Lesson' }] }], blocks: { l: [{ id: 'b', type: 'text', data: { content: 'x' } }] } }]);
     await ids.initializeCounter('course_syllabuses', base);
     Syllabus.insertMany = async () => { throw new Error('injected syllabus failure'); };
     await assert.rejects(service.publishDraft(group, { id: base + 1, role: 'teacher' }), /injected syllabus failure/);
@@ -403,6 +403,7 @@ test('unpublish and republish keep the newest course version', { skip: !process.
   const mongoose = require('mongoose');
   const Counter = require('../src/models/counter.model');
   const Teacher = require('../src/models/teacher.model');
+  const Syllabus = require('../src/models/course-syllabus.model');
   const Course = require('../src/models/course.model');
   const ids = require('../src/services/id.service');
   const service = require('../src/services/course.service');
@@ -414,8 +415,11 @@ test('unpublish and republish keep the newest course version', { skip: !process.
   try {
     await Teacher.create({ id: base, userId: base + 1, fullName: 'Teacher' });
     await ids.initializeCounter('courses', base);
+    await ids.initializeCounter('course_syllabuses', base);
+    const content = { courseData: [{ title: 'Unit', items: [{ id: 'l', title: 'Lesson' }] }], blocks: { l: [{ id: 'b', type: 'text', data: { content: 'x' } }] } };
     // Gỡ bản đã xuất bản lần hai rồi đăng lại: phải là bản mới.
     const first = (await service.createDraft('Old', actor)).courseGroupId; groups.push(first);
+    await service.updateDraft(first, content, actor);
     await service.publishDraft(first, actor);
     await service.updateDraft(first, { title: 'New' }, actor);
     await service.publishDraft(first, actor);
@@ -425,6 +429,7 @@ test('unpublish and republish keep the newest course version', { skip: !process.
     assert.deepEqual(await versions(first), ['Old:archived', 'New:published']);
     // Gỡ khi đang có bản nháp mới hơn: giữ bản nháp, danh sách của giảng viên cũng hiện bản nháp.
     const second = (await service.createDraft('Live', actor)).courseGroupId; groups.push(second);
+    await service.updateDraft(second, content, actor);
     await service.publishDraft(second, actor);
     await service.updateDraft(second, { title: 'Editing' }, actor);
     await service.unpublish(second, actor);
@@ -433,14 +438,15 @@ test('unpublish and republish keep the newest course version', { skip: !process.
     // Dữ liệu đã hỏng từ lỗi cũ (nhiều bản nháp): đăng bản mới nhất, không để sót bản nháp cũ.
     const third = `learning-${base}`; groups.push(third);
     await Course.create([{ id: base + 500, teacherId: base, courseGroupId: third, title: 'Old', status: 'draft' }]);
-    await Course.create([{ id: base + 501, teacherId: base, courseGroupId: third, title: 'New', status: 'draft' }]);
+    await Course.create([{ id: base + 501, teacherId: base, courseGroupId: third, title: 'New', status: 'draft', ...content }]);
     await service.publishDraft(third, actor);
     assert.deepEqual(await versions(third), ['Old:archived', 'New:published']);
     assert.equal((await service.getDraft(third, actor)).title, 'New');
   } finally {
     await Course.deleteMany({ courseGroupId: { $in: groups } });
     await Teacher.deleteOne({ id: base });
-    await Counter.deleteOne({ _id: 'courses' });
+    await Syllabus.deleteMany({ courseId: { $gte: base } });
+    await Counter.deleteMany({ _id: { $in: ['courses', 'course_syllabuses'] } });
     await mongoose.disconnect();
   }
 });
@@ -463,7 +469,7 @@ test('teachers delete only their own unused courses and see live courses with pe
   await mongoose.connect(process.env.LEARNING_MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
   const republished = async () => {
     const group = (await service.createDraft('Old', actor)).courseGroupId;
-    await service.updateDraft(group, { courseData: [{ title: 'Unit', items: [] }] }, actor);
+    await service.updateDraft(group, { courseData: [{ title: 'Unit', items: [{ id: 'l', title: 'Lesson' }] }], blocks: { l: [{ id: 'b', type: 'text', data: { content: 'x' } }] } }, actor);
     const old = await service.publishDraft(group, actor);
     await service.updateDraft(group, { title: 'New' }, actor);
     return { group, oldId: old.id };

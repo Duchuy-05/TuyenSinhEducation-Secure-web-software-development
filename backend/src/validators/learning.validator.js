@@ -145,6 +145,13 @@ function withAdminStatus(validate) {
 const validateAdminCourseUpdate = withAdminStatus(validateCourseUpdate);
 const validateAdminCourseCreate = withAdminStatus(validateCourseCreate);
 
+function validateQuizAnswer(input) {
+  requireObject(input);
+  if (typeof input.blockId !== 'string' || !input.blockId || input.blockId.length > 255) throw new AppError(400, 'Câu hỏi không hợp lệ');
+  if (!Number.isSafeInteger(input.answer) || input.answer < 0) throw new AppError(400, 'Câu trả lời không hợp lệ');
+  return { blockId: input.blockId, answer: input.answer };
+}
+
 function validateSyllabusUpdate(input) {
   requireObject(input);
   assertSafeInput(input);
@@ -182,4 +189,4 @@ function validateSyllabusBulk(input) {
   }) };
 }
 
-module.exports = { validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateScheduleUpdate, validateScheduleCreate, validateScheduleBulk, validateCourseUpdate, validateCourseCreate, validateAdminCourseUpdate, validateAdminCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };
+module.exports = { validateQuizAnswer, validateEnrollmentCreate, validateEnrollmentBulk, validateEnrollmentStatus, validateClassUpdate, validateClassCreate, validateScheduleUpdate, validateScheduleCreate, validateScheduleBulk, validateCourseUpdate, validateCourseCreate, validateAdminCourseUpdate, validateAdminCourseCreate, validateSyllabusUpdate, validateSyllabusCreate, validateSyllabusBulk };

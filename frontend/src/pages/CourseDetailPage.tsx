@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     AlertCircle,
     ArrowRight,
@@ -53,6 +53,11 @@ const CourseDetailPage: React.FC = () => {
     const [isCreatingPayment, setIsCreatingPayment] = useState<boolean>(false);
     const [paymentOrder, setPaymentOrder] = useState<CoursePaymentOrder | null>(null);
     const [paymentError, setPaymentError] = useState<string>('');
+    const [isPaid, setIsPaid] = useState<boolean>(false);
+    const [paymentNotice, setPaymentNotice] = useState<string>('');
+    const [searchParams] = useSearchParams();
+    const returnedOrderCode = searchParams.get('payment') === 'success' ? searchParams.get('orderCode') : null;
+    const pendingOrderCode = paymentOrder?.orderCode;
 
     const [formData, setFormData] = useState<RegistrationForm>({
         courseId: id ? Number(id) || 0 : 0,
@@ -90,6 +95,44 @@ const CourseDetailPage: React.FC = () => {
 
         fetchDetail();
     }, [id]);
+
+    useEffect(() => {
+        setIsPaid(false);
+        setPaymentOrder(null);
+        setPaymentError('');
+    }, [id]);
+
+    // Quay lại từ trang PayOS: hỏi server xem đơn đã trả tiền thật chưa.
+    useEffect(() => {
+        setPaymentNotice('');
+        if (!returnedOrderCode) return;
+        let isActive = true;
+        const waiting = 'Hệ thống chưa ghi nhận thanh toán. Nếu bạn đã chuyển khoản, vui lòng tải lại trang sau ít phút.';
+        paymentApi.confirmOrder(returnedOrderCode)
+            .then((order) => {
+                if (!isActive) return;
+                if (order.status === 'paid') setIsPaid(true);
+                else setPaymentNotice(waiting);
+            })
+            .catch(() => { if (isActive) setPaymentNotice(waiting); });
+        return () => { isActive = false; };
+    }, [id, returnedOrderCode]);
+
+    // Khi mã thanh toán đang mở: 5 giây kiểm tra một lần, dừng ngay khi đã trả tiền.
+    useEffect(() => {
+        if (!pendingOrderCode || isPaid) return;
+        let isActive = true;
+        let timer: ReturnType<typeof setTimeout>;
+        const check = async () => {
+            try {
+                const order = await paymentApi.confirmOrder(pendingOrderCode);
+                if (isActive && order.status === 'paid') { setIsPaid(true); return; }
+            } catch { /* lần sau kiểm tra lại */ }
+            if (isActive) timer = setTimeout(check, 5000);
+        };
+        timer = setTimeout(check, 5000);
+        return () => { isActive = false; clearTimeout(timer); };
+    }, [pendingOrderCode, isPaid]);
 
     const sortedSyllabus = useMemo<(Syllabus | Chapter)[]>(() => {
         return [...(course?.syllabus || [])].sort((a, b) => {
@@ -191,7 +234,8 @@ const CourseDetailPage: React.FC = () => {
         } catch (error: unknown) {
             const err = error as { response?: { data?: { message?: string } } };
             const message = err?.response?.data?.message || 'Không thể tạo thanh toán. Vui lòng thử lại.';
-            setPaymentError(message);
+            if (message === 'Khóa học đã được thanh toán') setIsPaid(true);
+            else setPaymentError(message);
         } finally {
             setIsCreatingPayment(false);
         }
@@ -537,7 +581,19 @@ const CourseDetailPage: React.FC = () => {
                                     <span><Laptop size={13} color='#e15f41' /> Hình thức: <strong>{course.format}</strong></span>
                                 </div>
 
-                                <button
+                                {isPaid && (
+                                    <div role="status" style={{ marginBottom: '20px', textAlign: 'center' }}>
+                                        <p style={{ color: '#059669', fontWeight: 700, marginBottom: '10px' }}>Bạn đã sở hữu khóa học này.</p>
+                                        <Link to={`/my-courses/${course.id}`} className="btn btn-primary" style={{ width: '100%' }}>
+                                            Vào học ngay
+                                        </Link>
+                                    </div>
+                                )}
+                                {!isPaid && paymentNotice && (
+                                    <p role="status" style={{ color: 'var(--d-muted)', fontSize: '0.9rem', marginBottom: '14px' }}>{paymentNotice}</p>
+                                )}
+
+                                {!isPaid && <button
                                     type="button"
                                     className="btn btn-primary"
                                     onClick={handleCreatePayment}
@@ -545,7 +601,7 @@ const CourseDetailPage: React.FC = () => {
                                     style={{ width: '100%', marginBottom: '14px' }}
                                 >
                                     {isCreatingPayment ? 'Đang tạo mã QR...' : 'Thanh toán ngay bằng QR'}
-                                </button>
+                                </button>}
 
                                 {paymentError && (
                                     <p style={{ color: '#DC2626', fontSize: '0.9rem', marginBottom: '14px' }}>
@@ -553,7 +609,7 @@ const CourseDetailPage: React.FC = () => {
                                     </p>
                                 )}
 
-                                {paymentOrder?.qrCode && (
+                                {!isPaid && paymentOrder?.qrCode && (
                                     <div style={{ border: '1px solid var(--d-border)', borderRadius: '14px', padding: '14px', marginBottom: '20px', textAlign: 'center' }}>
                                         <p style={{ fontSize: '0.85rem', color: 'var(--d-muted)', margin: '0 0 10px' }}>
                                             Quét mã QR để thanh toán

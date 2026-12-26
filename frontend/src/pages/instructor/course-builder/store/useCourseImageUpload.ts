@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { uploadApi } from '../../../../services/upload.api';
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB, bằng giới hạn của server
 
 interface UseCourseImageUploadOptions {
     onUploaded: (imageUrl: string) => void;
@@ -18,7 +18,8 @@ export const useCourseImageUpload = ({ onUploaded }: UseCourseImageUploadOptions
         if (!file) return;
 
         if (file.size > MAX_FILE_SIZE) {
-            alert('Ảnh vượt quá 5MB, vui lòng chọn ảnh khác.');
+            e.target.value = ''; // để chọn lại đúng file đó vẫn có phản hồi
+            alert('Ảnh vượt quá 2MB, vui lòng chọn ảnh khác.');
             return;
         }
 

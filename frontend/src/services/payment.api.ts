@@ -20,4 +20,10 @@ export const paymentApi = {
         const response = await apiClient.get(`/payments/orders/${orderCode}`);
         return response.data.data;
     },
+
+    // Nhờ server kiểm tra lại đơn với PayOS (không tin tham số trên địa chỉ trang)
+    confirmOrder: async (orderCode: string): Promise<CoursePaymentOrder> => {
+        const response = await apiClient.post(`/payments/orders/${encodeURIComponent(orderCode)}/confirm`);
+        return response.data.data;
+    },
 };

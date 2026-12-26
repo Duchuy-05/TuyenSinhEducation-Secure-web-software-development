@@ -14,4 +14,5 @@ router.param('courseId', validateCourseIdParam);
 router.post('/payments/payos-webhook', controller.handleWebhook);
 router.post('/payments/courses/:courseId/create-link', verifyToken, checkOrigin, controller.createLink);
 router.get('/payments/orders/:orderCode', verifyToken, controller.getOrder);
+router.post('/payments/orders/:orderCode/confirm', verifyToken, checkOrigin, controller.confirmOrder);
 module.exports = router;
