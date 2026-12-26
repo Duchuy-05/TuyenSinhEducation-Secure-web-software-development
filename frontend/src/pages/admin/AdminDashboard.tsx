@@ -1,10 +1,32 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Users, GraduationCap, DollarSign, Calendar } from 'lucide-react';
+import { dashboardApi } from '../../services/dashboard.api';
+import type { DashboardStats } from '../../services/dashboard.api';
+import { formatVND } from '../../utils/format.util';
 
 const AdminDashboard: React.FC = () => {
+    const [stats, setStats] = useState<DashboardStats | null>(null);
+    const [hasError, setHasError] = useState(false);
+
+    useEffect(() => {
+        dashboardApi.getStats()
+            .then(setStats)
+            .catch((error) => {
+                console.error('Lỗi khi tải số liệu tổng quan:', error);
+                setHasError(true);
+            });
+    }, []);
+
+    const placeholder = hasError ? '—' : '...';
+    const showNumber = (value?: number) => value === undefined ? placeholder : value.toLocaleString('vi-VN');
+
     return (
         <div>
             <h2 className="text-2xl font-bold text-slate-900 mb-6">Tổng quan hệ thống</h2>
+
+            {hasError && (
+                <p role="alert" className="mb-4 text-sm text-red-600">Không thể tải số liệu tổng quan. Vui lòng tải lại trang.</p>
+            )}
 
             {/* 4 Thẻ Thống Kê */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -13,8 +35,8 @@ const AdminDashboard: React.FC = () => {
                         <Users size={24} />
                     </div>
                     <div>
-                        <h4 className="text-sm text-slate-600 font-medium">Tổng Học Viên</h4>
-                        <div className="text-2xl font-bold text-slate-900">1,248</div>
+                        <h4 className="text-sm text-slate-600 font-medium">Tổng Giảng Viên</h4>
+                        <div className="text-2xl font-bold text-slate-900">{showNumber(stats?.totalTeachers)}</div>
                     </div>
                 </div>
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex items-center gap-4">
@@ -23,7 +45,7 @@ const AdminDashboard: React.FC = () => {
                     </div>
                     <div>
                         <h4 className="text-sm text-slate-600 font-medium">Khóa Học Đang Mở</h4>
-                        <div className="text-2xl font-bold text-slate-900">12</div>
+                        <div className="text-2xl font-bold text-slate-900">{showNumber(stats?.openCourses)}</div>
                     </div>
                 </div>
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex items-center gap-4">
@@ -32,7 +54,7 @@ const AdminDashboard: React.FC = () => {
                     </div>
                     <div>
                         <h4 className="text-sm text-slate-600 font-medium">Doanh Thu Tháng Này</h4>
-                        <div className="text-2xl font-bold text-slate-900">145M</div>
+                        <div className="text-2xl font-bold text-slate-900">{stats ? formatVND(stats.revenueThisMonth) : placeholder}</div>
                     </div>
                 </div>
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex items-center gap-4">
@@ -41,7 +63,7 @@ const AdminDashboard: React.FC = () => {
                     </div>
                     <div>
                         <h4 className="text-sm text-slate-600 font-medium">Đơn Đăng Ký Chờ Xử Lý</h4>
-                        <div className="text-2xl font-bold text-slate-900">8</div>
+                        <div className="text-2xl font-bold text-slate-900">{showNumber(stats?.pendingRegistrations)}</div>
                     </div>
                 </div>
             </div>

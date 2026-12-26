@@ -135,7 +135,7 @@ test('startup fails for each missing required environment key', () => {
 test('application mounts routers in the original prefix and order', () => {
   // The learning router (classes, enrollments, schedules, courses, syllabi) replaces the former SQL class,
   // schedule, classenrollment, course and syllabus routers at the same position under /api.
-  const names = ['auth', 'learning', 'announcement', 'post', 'user', 'teacher', 'registration', 'payment', 'upload'];
+  const names = ['auth', 'learning', 'announcement', 'post', 'user', 'teacher', 'registration', 'payment', 'dashboard', 'upload'];
   const routers = names.map(name => (name === 'learning'
     ? require('../src/routers/learning.router')
     : require(`../src/routers/${name}.router.js`)));
@@ -165,6 +165,9 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     "POST /verify-otp",
     "POST /google",
     "POST /logout"
+  ],
+  "dashboard.router.js": [
+    "GET /admin/dashboard/stats"
   ],
   "payment.router.js": [
     "POST /payments/payos-webhook",
@@ -213,6 +216,7 @@ test('router stacks preserve methods, paths, order and parameter validators', ()
     "id"
   ],
   "auth.router.js": [],
+  "dashboard.router.js": [],
   "payment.router.js": [
     "courseId"
   ],
@@ -398,6 +402,11 @@ test('all registered routes enforce their declared authentication and roles', as
     "GET",
     "/api/courses/1",
     "public"
+  ],
+  [
+    "GET",
+    "/api/admin/dashboard/stats",
+    "admin"
   ],
   [
     "POST",

@@ -21,6 +21,7 @@ const postRouter = require("./routers/post.router");
 const announcementRouter = require("./routers/announcement.router");
 const uploadRouter = require("./routers/upload.router");
 const paymentRouter = require("./routers/payment.router");
+const dashboardRouter = require("./routers/dashboard.router");
 
 // ===== 2. Khởi tạo =====
 
@@ -92,6 +93,7 @@ app.use("/api", userRouter);
 app.use("/api", teacherRouter);
 app.use("/api", registrationRouter);
 app.use("/api", paymentRouter);
+app.use("/api", dashboardRouter);
 app.use("/api", uploadRouter);
 
 // ===== 5. Xử lý lỗi (luôn đặt sau cùng) =====
